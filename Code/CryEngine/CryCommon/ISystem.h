@@ -366,7 +366,28 @@ struct ISystemEventDispatcher
 // Structure passed to Init method of ISystem interface.
 struct SSystemInitParams
 {
+	// Launcher ABI for Crysis Wars 1.5. Keep the Windows handles opaque so this
+	// header can still be used before including Windows.h. Value-initialize new
+	// blocks. The engine and the launcher own the objects referenced here.
+	void* hInstance;
+	void* hWnd;
+	ILog* pLog;
+	ILogCallback* pLogCallback;
+	ISystemUserCallback* pUserCallback;
+	const char* szLogFileName;
+	IValidator* pValidator;
+	char szSystemCmdLine[2048];
+	char szUserPath[256];
+	bool bEditor;
+	bool bMinimal;
+	bool bTesting;
+	bool bDedicatedServer;
+	ISystem* pSystem;
+	void* reserved[11];
 };
+
+static_assert(sizeof(SSystemInitParams) == (sizeof(void*) == 8 ? 2464 : 2384));
+static_assert(offsetof(SSystemInitParams, pSystem) == (sizeof(void*) == 8 ? 2368 : 2336));
 
 // Typedef for frame profile callback function.
 typedef void (*FrameProfilerSectionCallback)( class CFrameProfilerSection *pSection );

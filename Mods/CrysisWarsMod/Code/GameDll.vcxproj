@@ -44,14 +44,19 @@
   <PropertyGroup>
     <TargetName Condition="'$(ServerModProps)' == ''">CrysisWarsMod</TargetName>
     <TargetName Condition="'$(ServerModProps)' != ''">$(ServerModName)</TargetName>
+    <TargetName Condition="'$(BaseGame)' == 'true'">CryGame</TargetName>
     <ModCode Condition="'$(ServerModProps)' == ''">$(ProjectDir)</ModCode>
     <ModCode Condition="'$(ServerModProps)' != ''">$(ServerModCode)</ModCode>
     <OutDir Condition="'$(Platform)' == 'Win32'">$(ModCode)..\Bin32\</OutDir>
     <OutDir Condition="'$(Platform)' == 'x64'">$(ModCode)..\Bin64\</OutDir>
     <OutDir Condition="'$(Configuration)' == 'Debug'">$(OutDir)Debug\</OutDir>
+    <OutDir Condition="'$(BaseGame)' == 'true'">$(ProjectDir)..\..\..\BinTemp\$(Platform)\$(Configuration)\BaseGame\</OutDir>
     <IntDir>$(ProjectDir)..\..\..\BinTemp\$(Platform)\$(Configuration)\$(TargetName)\$(ProjectName)\</IntDir>
     <LinkIncremental Condition="'$(Configuration)' == 'Profile'">false</LinkIncremental>
   </PropertyGroup>
+  <Target Name="CheckBaseGame" BeforeTargets="PrepareForBuild" Condition="'$(BaseGame)' == 'true'">
+    <Error Condition="'$(ServerModProps)' != ''" Text="Choose either a base game build or a server mod property sheet." />
+  </Target>
   <Target Name="CheckServerMod" BeforeTargets="PrepareForBuild" Condition="'$(ServerModProps)' != ''">
     <Error Condition="'$(ServerModName)' == '' or '$(ServerModName)' == 'CrysisWarsMod'" Text="Specify a distinct ServerModName in the server mod property sheet." />
     <Error Condition="'$(ServerModCode)' == '' or !Exists('$(ServerModCode)ServerModConfig.h')" Text="ServerModCode must point to the directory containing ServerModConfig.h and end with a backslash." />
@@ -69,6 +74,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <AdditionalDependencies>winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ModuleDefinitionFile Condition="'$(BaseGame)' == 'true'">$(ProjectDir)BaseGame.$(Platform).def</ModuleDefinitionFile>
       <ModuleDefinitionFile Condition="'$(ServerModProps)' != '' and '$(LegacyServerOrdinals)' == 'true'">$(ProjectDir)LegacyServer.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
@@ -123,6 +129,7 @@
     <ClCompile Include="GameActions.cpp" />
     <ClCompile Include="GameCVars.cpp" />
     <ClCompile Include="GameDll.cpp" />
+    <ClCompile Include="CoreStartup.cpp" Condition="'$(BaseGame)' == 'true'" />
     <ClCompile Include="GameFactory.cpp" />
     <ClCompile Include="GameRules.cpp" />
     <ClCompile Include="ServerMapSupport.cpp" />
@@ -330,6 +337,7 @@
     <ClInclude Include="GameActions.h" />
     <ClInclude Include="GameCVars.h" />
     <ClInclude Include="ServerSlots.h" />
+    <ClInclude Include="CoreStartup.h" />
     <ClInclude Include="GameFactory.h" />
     <ClInclude Include="GameRules.h" />
     <ClInclude Include="ServerMapSupport.h" />
@@ -526,6 +534,8 @@
   <ItemGroup>
     <None Include="GameActions.actions" />
     <None Include="LegacyServer.def" />
+    <None Include="BaseGame.Win32.def" />
+    <None Include="BaseGame.x64.def" />
     <None Include="Server\LevelSetup.lua" />
   </ItemGroup>
   <ItemGroup>

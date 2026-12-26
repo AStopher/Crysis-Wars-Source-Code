@@ -14,7 +14,9 @@ param(
     [ValidateSet('Win32', 'x64')]
     [string]$Platform,
 
-    [string]$Reference
+    [string]$Reference,
+
+    [switch]$BaseGame
 )
 
 Set-StrictMode -Version Latest
@@ -35,18 +37,21 @@ function Read-GameDllExports {
         if ($line -match '^\s*(14C|8664)\s+machine\b') {
             $machine = if ($Matches[1] -eq '14C') { 'Win32' } else { 'x64' }
         }
-        if ($line -cmatch '^\s*(\d+)\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]{8}\s+(CreateGame|CryModuleGetMemoryInfo)(?:\s|$)') {
+        if ($line -cmatch '^\s*(\d+)\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]{8}\s+(CreateGame|CreateGameStartup|CryModuleGetMemoryInfo)(?:\s|$)') {
             $exports[$Matches[2]] = [int]$Matches[1]
         }
     }
     if (!$machine) { throw "$fullPath is not a supported x86 or x64 image." }
-    foreach ($name in 'CreateGame', 'CryModuleGetMemoryInfo') {
+    $required = @('CreateGame', 'CryModuleGetMemoryInfo')
+    if ($BaseGame) { $required += 'CreateGameStartup' }
+    foreach ($name in $required) {
         if (!$exports.ContainsKey($name)) { throw "Missing export $name in $fullPath" }
     }
     [pscustomobject]@{
         File = $fullPath
         Platform = $machine
         CreateGame = $exports['CreateGame']
+        CreateGameStartup = $exports['CreateGameStartup']
         CryModuleGetMemoryInfo = $exports['CryModuleGetMemoryInfo']
     }
 }
@@ -60,7 +65,9 @@ if ($Reference) {
     if ($other.Platform -ne $result.Platform) {
         throw "Reference and target have different architectures."
     }
-    foreach ($name in 'CreateGame', 'CryModuleGetMemoryInfo') {
+    $compared = @('CreateGame', 'CryModuleGetMemoryInfo')
+    if ($BaseGame) { $compared += 'CreateGameStartup' }
+    foreach ($name in $compared) {
         if ($other.$name -ne $result.$name) {
             throw "$name export ordinals differ between the reference and target."
         }

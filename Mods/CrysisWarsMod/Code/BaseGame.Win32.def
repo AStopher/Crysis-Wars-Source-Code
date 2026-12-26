@@ -1,0 +1,4 @@
+EXPORTS
+    CreateGame             @3
+    CreateGameStartup      @4
+    CryModuleGetMemoryInfo @5

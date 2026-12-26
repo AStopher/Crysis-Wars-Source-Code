@@ -154,6 +154,9 @@
     <ClCompile Include="GameCVars.cpp">
       <Filter>Game Files</Filter>
     </ClCompile>
+    <ClCompile Include="CoreStartup.cpp">
+      <Filter>Game Files</Filter>
+    </ClCompile>
     <ClCompile Include="GameDll.cpp">
       <Filter>Game Files</Filter>
     </ClCompile>
@@ -754,6 +757,9 @@
     <ClInclude Include="GameActions.h">
       <Filter>Game Files</Filter>
     </ClInclude>
+    <ClInclude Include="CoreStartup.h">
+      <Filter>Game Files</Filter>
+    </ClInclude>
     <ClInclude Include="ServerSlots.h">
       <Filter>Game Files</Filter>
     </ClInclude>
@@ -1334,6 +1340,12 @@
   <ItemGroup>
     <None Include="Server\LevelSetup.lua">
       <Filter>GameRules</Filter>
+    </None>
+    <None Include="BaseGame.Win32.def">
+      <Filter>Game Files</Filter>
+    </None>
+    <None Include="BaseGame.x64.def">
+      <Filter>Game Files</Filter>
     </None>
     <None Include="LegacyServer.def">
       <Filter>Game Files</Filter>

@@ -17,9 +17,13 @@
 #include <string_view>
 #include <ServerMod.h>
 #include <ServerMaps.h>
+#include "../Mods/CrysisWarsMod/Code/CoreStartup.h"
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
 
 static_assert(__cplusplus >= 202002L);
+static_assert(std::is_standard_layout_v<SSystemInitParams>);
+static_assert(offsetof(SSystemInitParams, szSystemCmdLine) == 7 * sizeof(void*));
+static_assert(offsetof(SSystemInitParams, bDedicatedServer) == 7 * sizeof(void*) + 2307);
 static_assert(sizeof(DynArray16<int>) == sizeof(void*));
 static_assert(std::is_standard_layout_v<GameplayEvent>);
 static_assert(sizeof(GameplayEvent) == (sizeof(void*) == 8 ? 32 : 16));
@@ -320,6 +324,73 @@ namespace
 	}
 
 
+	struct StartupFramework
+	{
+		int fail;
+		std::string order;
+
+		bool Init(int& marker) { order += 'F'; return marker == 123 && fail != 1; }
+		bool CompleteInit() { order += 'C'; return fail != 4; }
+		void Shutdown() { order += 'f'; }
+	};
+
+	struct StartupGame
+	{
+		StartupFramework* framework = nullptr;
+
+		bool Init(StartupFramework* owner)
+		{
+			framework = owner;
+			owner->order += 'G';
+			return owner->fail != 3;
+		}
+
+		bool CompleteInit()
+		{
+			framework->order += 'D';
+			return framework->fail != 5;
+		}
+
+		int Update(bool focus, unsigned int flags)
+		{
+			framework->order += 'U';
+			return focus && flags == 42;
+		}
+
+		void Shutdown() { framework->order += 'g'; }
+	};
+
+	void TestCoreStartup()
+	{
+		using namespace cry::startup;
+		for (const char* level : {"Mesa", "multiplayer/ps/Island", "Multiplayer\\IA\\test_map-1.2"})
+			CHECK(IsLevelName(level));
+		for (const char* invalid : {"", ".", "..", "A/../B", "/root", "c:/x", "map;quit", "map\nquit", "map arg", "empty//folder", "end/"})
+			CHECK(!IsLevelName(invalid));
+		CHECK(!IsLevelName(std::string(241, 'x')));
+
+		const char* expected[] = {"FGCDUgf", "Ff", "Ff", "FGgf", "FGCgf", "FGCDgf"};
+		for (int fail = 0; fail < 6; ++fail)
+		{
+			Session<StartupFramework, StartupGame> session;
+			StartupFramework framework{fail, {}};
+			StartupGame game;
+			auto create = [&](StartupFramework* owner) { return owner->fail == 2 ? nullptr : &game; };
+			auto slot = session.Slot();
+			int marker = 123;
+			CHECK(!*slot && !session.Update(true, 42));
+			CHECK(!session.Init(nullptr, marker, create));
+			CHECK(session.Init(&framework, marker, create) == (fail == 0));
+			CHECK(!session.Init(&framework, marker, create));
+			CHECK(*slot == (fail == 1 || fail == 2 ? nullptr : &game));
+			CHECK(session.Update(true, 42) == (fail == 0));
+			session.Shutdown();
+			session.Shutdown();
+			CHECK(!*slot && !session.Update(true, 42));
+			CHECK(framework.order == expected[fail]);
+		}
+	}
+
 	void TestEventData()
 	{
 		for (const uint32 id : {0u, 1u, 0x80000000u, 0xffffffffu})
@@ -343,6 +414,7 @@ int main(int argc, char** argv)
 	TestKeys();
 	TestByteOrder();
 	TestEventData();
+	TestCoreStartup();
 	TestServerSlots();
 	TestServerMod();
 	TestMaps();
