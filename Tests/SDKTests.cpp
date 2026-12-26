@@ -16,6 +16,7 @@
 #include <type_traits>
 #include <string_view>
 #include <ServerMod.h>
+#include <ServerMaps.h>
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
 
 static_assert(__cplusplus >= 202002L);
@@ -262,6 +263,55 @@ namespace
 		CHECK(LegacyMod::stage == 4 && LegacyMod::players == 0);
 	}
 
+	struct TestLevel
+	{
+		const char* name;
+		const char* mode;
+		const char* GetName() const { return name; }
+		bool SupportsGameType(const char* rule) const { return std::string_view(mode) == rule; }
+	};
+
+	struct TestLevels
+	{
+		TestLevel catalogue[2] = {
+			{"Game\\Levels\\Multiplayer\\PS\\Island", "PowerStruggle"},
+			{"multiplayer/ia/arena", "InstantAction"}
+		};
+		int GetLevelCount() const { return 2; }
+		TestLevel* GetLevelInfo(int index)
+		{
+			CHECK(index >= 0 && index < GetLevelCount());
+			return &catalogue[index];
+		}
+		TestLevel* GetLevelInfo(const char* name)
+		{
+			return std::string_view(name) == catalogue[1].name ? &catalogue[1] : nullptr;
+		}
+	};
+
+	void TestMaps()
+	{
+		using namespace cry::maps;
+		TestLevels levels;
+		CHECK(AllowsChange(false, "sys_crashtest"));
+		CHECK(!AllowsChange(true, "SYS_CrashTest"));
+		CHECK(AllowsChange(true, "sv_maxplayers") && AllowsChange(true, nullptr));
+		CHECK(ByIndex(&levels, 1) == "multiplayer/ps/island");
+		CHECK(ByIndex(&levels, 2) == "multiplayer/ia/arena");
+		CHECK(ByIndex(&levels, 0).empty() && ByIndex(&levels, 3).empty());
+		CHECK(ByIndex<TestLevels>(nullptr, 1).empty());
+		CHECK(Supports(&levels, "Levels/Multiplayer/ps/island/", "PowerStruggle"));
+		CHECK(!Supports(&levels, "multiplayer/ia/island", "PowerStruggle"));
+		CHECK(!Supports(&levels, "multiplayer/ps/island", "InstantAction"));
+		CHECK(Supports(&levels, "MULTIPLAYER\\IA\\Arena", "InstantAction"));
+		CHECK(!Supports(&levels, "multiplayer/ia/arena", "TeamInstantAction"));
+		CHECK(!Supports(&levels, nullptr, "InstantAction"));
+		CHECK(!Supports(&levels, "multiplayer/ia/arena", nullptr));
+		for (const char* bad : {"", "../island", "a//b", "a/./b", "a/../b", "/root", "c:/levels/test"})
+			CHECK(LevelKey(bad).empty());
+	}
+
+
 	void TestEventData()
 	{
 		for (const uint32 id : {0u, 1u, 0x80000000u, 0xffffffffu})
@@ -283,5 +333,6 @@ int main()
 	TestEventData();
 	TestServerSlots();
 	TestServerMod();
+	TestMaps();
 	std::puts("SDK checks passed.");
 }

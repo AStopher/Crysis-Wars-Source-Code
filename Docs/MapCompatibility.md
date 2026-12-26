@@ -1,0 +1,74 @@
+# Multiplayer maps and server setup
+
+The GameDll exposes the installed map catalogue and the level's declared game types. A rebuilt mod can use the same calls as the standard SDK. Existing DLLs need a rebuild to gain these bindings. Map content that runs on a client still needs checking on that client.
+
+## Check an archive before installing
+
+From the SDK root, run the following on a ZIP containing one multiplayer map.
+
+```powershell
+.\Tests\Test-ServerMap.ps1 -Path .\island.zip -GameType PowerStruggle
+```
+
+The checker reads the archive in memory. It never installs content or executes the map. The expected root is `multiplayer/ps/<name>/` or `multiplayer/ia/<name>/`, optionally below `Levels` or `Game/Levels`. It expects a matching `<name>.xml` with multiplayer rules and a ZIP-format `level.pak` with `levelinfo.xml` and mission XML.
+
+* Compare the package path, Sandbox level name and rules. Fix discrepancies in a separate copy before installing.
+* Review mission scripts, embedded command nodes, engine test controls, missing graph nodes, extra code and files outside the level folder. Use `-ReportOnly` to receive all review findings in the result object. By default a finding fails the check.
+* Invalid paths, case-insensitive duplicate entries, invalid XML and DTDs fail in either mode. Limits are 1 GiB for the ZIP, 256 MiB for the nested level archive, 8 MiB per inspected XML file, 16 missions and 30,000 entries per archive.
+* Custom folder conventions, metadata or packed binary missions may require manual review. The checker only looks for specific problems. It cannot certify a map, validate every asset or simulate a game.
+
+The rebuilt game module also vetoes changes to the engine crash-test console variable while multiplayer is active. The veto applies only where that module is loaded and the engine uses its console variable sinks. Check the archive separately, especially when connecting clients use older modules.
+
+## Query levels from Lua
+
+Use `local game = g_gameRules.game` with the following methods.
+
+| Method | Result |
+| --- | --- |
+| `game:GetInstalledMapsCount()` | Size of the engine catalogue, zero if unavailable |
+| `game:GetInstalledMapByIndex(i)` | One-based lookup, no value for an invalid index |
+| `game:GetCurrentLevel()` | Current level key if available |
+| `game:MapSupportsGameType(level, mode)` | Whether the installed level declares the requested game type |
+| `game:GetWorldDistance(a, b)` | Three-dimensional distance between two positions |
+
+Keys use lower-case ASCII and forward slashes. The SDK removes a leading `Game/Levels/` or `Levels/` and compares full keys. Two levels with the same final name can have different rules. The API uses the existing level system and does not open paths supplied by scripts.
+
+```lua
+local game = g_gameRules.game
+for i = 1, game:GetInstalledMapsCount() do
+    local level = game:GetInstalledMapByIndex(i)
+    if level and game:MapSupportsGameType(level, "PowerStruggle") then
+        System.LogAlways(level)
+    end
+end
+```
+
+## Register a trusted level extension
+
+The server initializes the SDK's built-in [LevelSetup.lua](../Mods/CrysisWarsMod/Code/Server/LevelSetup.lua) from the DLL. A pre-existing `LevelSetup` global keeps its own implementation. On a dedicated server the SDK tries to initialize during game startup. It checks again when multiplayer game rules attach. The module never searches the map archive or a plug-in folder for scripts to run.
+
+Call `LevelSetup.Add` from your own trusted server initialization script once the API exists and before the start-game event. The optional [SSM initialization hook](ServerMods.md) runs after the API is available. This example registers an action for one map.
+
+```lua
+local registered = LevelSetup.Add("multiplayer/ps/island", {
+    {
+        Implementation = function(context, ready)
+            if ready then
+                System.LogAlways("Setup complete for " .. context:GetCurrentLevel())
+            end
+        end
+    }
+})
+```
+
+Registration returns false for a duplicate, invalid level key or non-table definition. A setup runs once per matching start and only when the level supports the current rules. If the first entry has an `Implementation` function, it receives the context and `nil` before spawning, then the context and `true` afterward. The context exposes `rules`, `game`, `GetCurrentLevel()` and `GetWorldDistance(a, b)`. Port any other mod-specific services separately.
+
+Entries with a `class` are passed to `System.SpawnEntity`. Supply valid entity properties and map coordinates. The SDK registers spawn points, enables spawn groups, wakes vehicle physics and applies optional `teamId` to these entities outside Instant Action. Power Struggle keeps its own spawn groups and points. During reset it removes only entities it created that still match their original script objects. Code you run in callbacks remains responsible for its own changes.
+
+## Verify on a server
+
+1. Run the [SDK tests](../README.md), `.\Tests\ServerMapTests.ps1` and `lua Tests/LevelSetupTests.lua` with Lua 5.1 from the repository root. The latter uses stand-in game objects.
+2. Keep the working map, mod and scripts together for rollback. Use a clean test installation, the same map files on both ends and only one copy of this level in the level catalogue.
+3. Check the level key and declared rules. Connect a clean client, wait in spectator mode, join each team, respawn and reconnect. Check for unexpected overlays and script errors.
+4. Restart the match, rotate to an unregistered map, return and shut down. Check that callbacks run once per start and that entities, teams and spawn points are neither duplicated nor left behind.
+5. Repeat for every client and server combination you plan to support. Restore the original files together if a test fails.

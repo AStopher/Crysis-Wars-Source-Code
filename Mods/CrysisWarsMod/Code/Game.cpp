@@ -19,6 +19,7 @@
 #include "Menus/OptionsManager.h"
 
 #include "GameRules.h"
+#include "ServerMapSupport.h"
 #include "BulletTime.h"
 #include "SoundMoods.h"
 #include "HUD/HUD.h"
@@ -124,6 +125,8 @@ CGame::CGame()
 CGame::~CGame()
 {
   m_pFramework->EndGameContext();
+  if (m_pConsole)
+    cry::maps::UnregisterGuard(*m_pConsole);
   m_pFramework->UnregisterListener(this);
   ReleaseScriptBinds();
 	ReleaseActionMaps();
@@ -157,6 +160,8 @@ bool CGame::Init(IGameFramework *pFramework)
 	assert(m_pFramework);
 
 	m_pConsole = gEnv->pConsole;
+	if (m_pConsole)
+		cry::maps::RegisterGuard(*m_pConsole);
 
 	RegisterConsoleVars();
 	RegisterConsoleCommands();
@@ -170,6 +175,8 @@ bool CGame::Init(IGameFramework *pFramework)
 	LoadActionMaps();
 
 	InitScriptBinds();
+	if (gEnv->pSystem->IsDedicated() && gEnv->pScriptSystem)
+		cry::maps::InstallSetup(*gEnv->pScriptSystem);
 
 	//load user levelnames for ingame text and savegames
 	XmlNodeRef lnames = GetISystem()->LoadXmlFile("Game/Scripts/GameRules/LevelNames.xml");

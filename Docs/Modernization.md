@@ -2,7 +2,7 @@
 
 ## What changed
 
-The native solution retains the original project GUIDs, source groups and 199 GameDll translation units. It uses the Windows SDK resource headers and the cursor and icon in the mod directory. Source files that the SDK includes directly from other files stay outside the compile list. The core build settings live in [CrysisWarsSDK.props](../Code/CryEngine/CrysisWarsSDK.props).
+The native solution retains the original project GUIDs, source groups and the 199 original GameDll translation units. A separate source file handles multiplayer map setup. Server mod bindings and custom sources compile only when selected. It uses the Windows SDK resource headers and the cursor and icon in the mod directory. Source files that the SDK includes directly from other files stay outside the compile list. The core build settings live in [CrysisWarsSDK.props](../Code/CryEngine/CrysisWarsSDK.props).
 
 The project uses conforming C++20, MSVC's C++ version macro, the original Windows-1252 source encoding and the DLL runtime. Profile retains the engine memory manager and Debug uses the debug runtime. The separate test executable uses the CRT to exercise the headers without a game installation.
 

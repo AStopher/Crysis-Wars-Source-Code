@@ -118,6 +118,7 @@
     <ClCompile Include="GameDll.cpp" />
     <ClCompile Include="GameFactory.cpp" />
     <ClCompile Include="GameRules.cpp" />
+    <ClCompile Include="ServerMapSupport.cpp" />
     <ClCompile Include="ServerModBindings.cpp">
       <ExcludedFromBuild Condition="'$(ServerModProps)' == ''">true</ExcludedFromBuild>
     </ClCompile>
@@ -323,6 +324,7 @@
     <ClInclude Include="ServerSlots.h" />
     <ClInclude Include="GameFactory.h" />
     <ClInclude Include="GameRules.h" />
+    <ClInclude Include="ServerMapSupport.h" />
     <ClInclude Include="GrabHandler.h" />
     <ClInclude Include="GunTurret.h" />
     <ClInclude Include="HomingMissile.h" />
@@ -516,6 +518,7 @@
   <ItemGroup>
     <None Include="GameActions.actions" />
     <None Include="LegacyServer.def" />
+    <None Include="Server\LevelSetup.lua" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="GameDll.rc" />

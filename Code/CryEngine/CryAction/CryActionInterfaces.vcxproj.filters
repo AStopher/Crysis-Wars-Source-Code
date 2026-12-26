@@ -61,6 +61,9 @@
     <ClInclude Include="IPlayerProfiles.h">
       <Filter>Interfaces_h</Filter>
     </ClInclude>
+    <ClInclude Include="ServerMaps.h">
+      <Filter>Interfaces_h</Filter>
+    </ClInclude>
     <ClInclude Include="ServerMod.h">
       <Filter>Interfaces_h</Filter>
     </ClInclude>

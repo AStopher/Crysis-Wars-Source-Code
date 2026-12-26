@@ -157,6 +157,9 @@
     <ClCompile Include="ServerModBindings.cpp">
       <Filter>GameRules</Filter>
     </ClCompile>
+    <ClCompile Include="ServerMapSupport.cpp">
+      <Filter>GameRules</Filter>
+    </ClCompile>
     <ClCompile Include="GameRules.cpp">
       <Filter>GameRules</Filter>
     </ClCompile>
@@ -751,6 +754,9 @@
     <ClInclude Include="GameFactory.h">
       <Filter>Game Files</Filter>
     </ClInclude>
+    <ClInclude Include="ServerMapSupport.h">
+      <Filter>GameRules</Filter>
+    </ClInclude>
     <ClInclude Include="GameRules.h">
       <Filter>GameRules</Filter>
     </ClInclude>
@@ -1317,6 +1323,9 @@
     </Image>
   </ItemGroup>
   <ItemGroup>
+    <None Include="Server\LevelSetup.lua">
+      <Filter>GameRules</Filter>
+    </None>
     <None Include="LegacyServer.def">
       <Filter>Game Files</Filter>
     </None>

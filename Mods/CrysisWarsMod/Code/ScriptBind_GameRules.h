@@ -55,6 +55,11 @@ public:
 	int GetPlayerByProfileId(IFunctionHandler* pH);
 	int GetPlayerByPartialName(IFunctionHandler* pH, const char* name);
 #endif
+	int GetWorldDistance(IFunctionHandler* pH, Vec3 from, Vec3 to);
+	int GetCurrentLevel(IFunctionHandler* pH);
+	int GetInstalledMapsCount(IFunctionHandler* pH);
+	int GetInstalledMapByIndex(IFunctionHandler* pH, int index);
+	int MapSupportsGameType(IFunctionHandler* pH, const char* map, const char* mode);
 	int GetChannelId(IFunctionHandler *pH, ScriptHandle playerId);
 	int GetPlayerCount(IFunctionHandler *pH);
 	int GetSpectatorCount(IFunctionHandler *pH);

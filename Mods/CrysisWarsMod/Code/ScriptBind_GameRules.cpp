@@ -17,6 +17,8 @@ History:
 #include "Game.h"
 #include "GameCVars.h"
 #include "MPTutorial.h"
+#include <ILevelSystem.h>
+#include <ServerMaps.h>
 
 //------------------------------------------------------------------------
 CScriptBind_GameRules::CScriptBind_GameRules(ISystem *pSystem, IGameFramework *pGameFramework)
@@ -99,6 +101,11 @@ void CScriptBind_GameRules::RegisterMethods()
 	SCRIPT_REG_FUNC(GetPlayerByProfileId);
 	SCRIPT_REG_TEMPLFUNC(GetPlayerByPartialName, "name");
 #endif
+	SCRIPT_REG_TEMPLFUNC(GetWorldDistance, "from,to");
+	SCRIPT_REG_FUNC(GetCurrentLevel);
+	SCRIPT_REG_FUNC(GetInstalledMapsCount);
+	SCRIPT_REG_TEMPLFUNC(GetInstalledMapByIndex, "index");
+	SCRIPT_REG_TEMPLFUNC(MapSupportsGameType, "map,mode");
 	SCRIPT_REG_TEMPLFUNC(GetChannelId, "playerId");
 	SCRIPT_REG_TEMPLFUNC(GetPlayerCount, "");
 	SCRIPT_REG_TEMPLFUNC(GetSpectatorCount, "");
@@ -456,6 +463,34 @@ int CScriptBind_GameRules::GetPlayerByChannelId(IFunctionHandler *pH, int channe
 }
 
 //------------------------------------------------------------------------
+int CScriptBind_GameRules::GetCurrentLevel(IFunctionHandler* pH)
+{
+	const auto name = cry::maps::LevelKey(m_pGameFW->GetLevelName());
+	return name.empty() ? pH->EndFunction() : pH->EndFunction(name.c_str());
+}
+
+int CScriptBind_GameRules::GetInstalledMapsCount(IFunctionHandler* pH)
+{
+	auto* levels = m_pGameFW->GetILevelSystem();
+	return pH->EndFunction(levels ? levels->GetLevelCount() : 0);
+}
+
+int CScriptBind_GameRules::GetInstalledMapByIndex(IFunctionHandler* pH, int index)
+{
+	const auto name = cry::maps::ByIndex(m_pGameFW->GetILevelSystem(), index);
+	return name.empty() ? pH->EndFunction() : pH->EndFunction(name.c_str());
+}
+
+int CScriptBind_GameRules::MapSupportsGameType(IFunctionHandler* pH, const char* map, const char* mode)
+{
+	return pH->EndFunction(cry::maps::Supports(m_pGameFW->GetILevelSystem(), map, mode));
+}
+
+int CScriptBind_GameRules::GetWorldDistance(IFunctionHandler* pH, Vec3 from, Vec3 to)
+{
+	return pH->EndFunction((to - from).GetLength());
+}
+
 int CScriptBind_GameRules::GetChannelId(IFunctionHandler *pH, ScriptHandle playerId)
 {
 	CGameRules *pGameRules=GetGameRules(pH);

@@ -41,6 +41,8 @@ See [migration notes and runtime checks](Docs/Modernization.md) before deploying
 
 Use the [server mod guide](Docs/ServerMods.md) to build the example, add C++20 callbacks or adapt older player callbacks. The solution can select a mod from a local MSBuild property sheet and keep its output separate.
 
+For custom maps, use the [map compatibility guide](Docs/MapCompatibility.md) to check a ZIP before installation, query the level catalogue and register a trusted server setup.
+
 ## Server player slots
 
 Set `sv_maxplayers` in `server.cfg` or the server console after the mod loads and before starting a map. For example, to request 64 slots, use
