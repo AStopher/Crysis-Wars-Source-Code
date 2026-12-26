@@ -37,6 +37,16 @@ The executable tests allocation, byte order, key comparisons, hash maps and game
 
 See [migration notes and runtime checks](Docs/Modernization.md) before deploying a rebuilt mod.
 
-## Server slot configuration
+## Server player slots
 
-The [original README](https://github.com/AStopher/Crysis-Wars-Source-Code/blob/9cfe9fa887f6583b72f3bf1dc3c5609077e44fc6/README.md) describes a separate change to the server player limit.
+Set `sv_maxplayers` in `server.cfg` or the server console after the mod loads and before starting a map. For example, to request 64 slots, use
+
+```text
+sv_maxplayers 64
+```
+
+The [original workaround](http://www.cryengine.com/community/viewtopic.php?t=66401) replaces the engine's change callback for the lifetime of the mod. It preserves an existing setting of 2 or higher and enforces a minimum of 2. It leaves the default unchanged. Reapply a setting that the engine already clamped during startup. Check the final value with `sv_maxplayers` after using the host menu.
+
+The lobby passes the full count to Flash. Quick Game excludes full and over-capacity servers. The engine, protocol, maps and UI assets can still impose limits. Test actual joins above 32, the scoreboard, map changes and performance on your target server before advertising extra slots.
+
+The SDK exposes no getter for the prior callback. Stop and restart the process when switching back to the stock game.

@@ -472,6 +472,7 @@ struct SCVars
 	void ReleaseCVars();
 
 protected:
+	ICVar* m_pMaxPlayers; // Owned by the engine.
 	static void RestrictedItemsChanged( ICVar* var );
 };
 

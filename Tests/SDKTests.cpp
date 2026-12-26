@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include <cstdint>
 #include <type_traits>
+#include <string_view>
+#include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
 
 static_assert(__cplusplus >= 202002L);
 static_assert(sizeof(DynArray16<int>) == sizeof(void*));
@@ -114,6 +116,80 @@ namespace
 		CHECK(SwapEndianValue(*cursor) == 0xff);
 	}
 
+	struct SlotVariable final : ICVar
+	{
+		int value = 0;
+		int writes = 0;
+		ConsoleVarFunc callback = nullptr;
+
+		int GetIVal() const override { return value; }
+		int GetRealIVal() const override { return value; }
+		void Set(int v) override
+		{
+			CHECK(++writes <= 2);
+			value = v;
+			if (callback)
+				callback(this);
+		}
+		void SetOnChangeCallback(ConsoleVarFunc f) override { callback = f; }
+		void Release() override { std::abort(); }
+		float GetFVal() const override { std::abort(); }
+		const char* GetString() override { std::abort(); }
+		void Set(const char*) override { std::abort(); }
+		void Set(float) override { std::abort(); }
+		void ForceSet(const char*) override { std::abort(); }
+		void ClearFlags(int) override { std::abort(); }
+		int GetFlags() override { std::abort(); }
+		int SetFlags(int) override { std::abort(); }
+		int GetType() override { std::abort(); }
+		const char* GetName() const override { return "sv_maxplayers"; }
+		const char* GetHelp() override { std::abort(); }
+		void GetMemoryUsage(ICrySizer*) override { std::abort(); }
+	};
+
+	void TestServerSlots()
+	{
+		using namespace cry::slots;
+		CHECK(!Install(nullptr));
+		constexpr int values[] = {INT_MIN, -1, 0, 1, 2, 3, 16, 32, 33, 64, 99, 100, 128, 255, 256, 65535, INT_MAX};
+		for (const int start : values)
+		{
+			SlotVariable slot;
+			slot.value = start;
+			auto* installed = Install(&slot);
+			CHECK(installed == &slot && slot.callback);
+			CHECK(slot.value == (start < 2 ? 2 : start));
+			CHECK(slot.writes == (start < 2 ? 1 : 0));
+			for (const int next : values)
+			{
+				slot.writes = 0;
+				slot.Set(next);
+				CHECK(slot.value == (next < 2 ? 2 : next));
+				CHECK(slot.writes == (next < 2 ? 2 : 1));
+			}
+			Detach(installed, &slot);
+			CHECK(!slot.callback && !installed);
+		}
+
+		SlotVariable first;
+		SlotVariable replacement;
+		replacement.callback = [](ICVar*) {};
+		auto* installed = Install(&first);
+		Detach(installed, &replacement);
+		CHECK(!installed && replacement.callback);
+
+		CHECK(HasRoom(0, 2) && HasRoom(100, 128));
+		CHECK(!HasRoom(0, 0) && !HasRoom(64, 64) && !HasRoom(65, 64));
+		CHECK(!HasRoom(-1, 64));
+		char counts[32]{};
+		FormatCounts(counts, 1, 9);
+		CHECK(std::string_view(counts) == " 1 / 9 ");
+		FormatCounts(counts, 100, 128);
+		CHECK(std::string_view(counts) == "100 / 128");
+		FormatCounts(counts, INT_MAX, INT_MAX);
+		CHECK(std::string_view(counts) == "2147483647 / 2147483647");
+	}
+
 	void TestEventData()
 	{
 		for (const uint32 id : {0u, 1u, 0x80000000u, 0xffffffffu})
@@ -133,5 +209,6 @@ int main()
 	TestKeys();
 	TestByteOrder();
 	TestEventData();
+	TestServerSlots();
 	std::puts("SDK checks passed.");
 }

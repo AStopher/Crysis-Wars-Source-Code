@@ -299,6 +299,7 @@
     <ClInclude Include="Game.h" />
     <ClInclude Include="GameActions.h" />
     <ClInclude Include="GameCVars.h" />
+    <ClInclude Include="ServerSlots.h" />
     <ClInclude Include="GameFactory.h" />
     <ClInclude Include="GameRules.h" />
     <ClInclude Include="GrabHandler.h" />

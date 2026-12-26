@@ -19,6 +19,7 @@ History:
 
 #include "Game.h"
 #include "GameCVars.h"
+#include "ServerSlots.h"
 #include "MPHub.h"
 #include "GameNetworkProfile.h"
 
@@ -164,9 +165,13 @@ struct CQuickGame::SQGServerList : public IServerListener
     srv.id = id;
     srv.ping = 99999;
     srv.score = 0;
-    //drop full servers
-    if(info->m_maxPlayers == info->m_numPlayers)
+    // An update can fill a previously available server or lower its capacity.
+    if(!cry::slots::HasRoom(info->m_numPlayers, info->m_maxPlayers))
+    {
+      if(update)
+        RemoveServer(id);
       return;
+    }
     //drop password protected servers
     if(info->m_private)
       return;
@@ -215,12 +220,10 @@ struct CQuickGame::SQGServerList : public IServerListener
       srv.mapmatch = true;
 
     srv.port = info->m_hostPort;
-    if(update)
-    {
-      int idx = Find(id);
-      if(idx != -1)
-        m_servers[idx] = srv;
-    }
+    // A previously full server can become available on an update.
+    const int idx = update ? Find(id) : -1;
+    if(idx != -1)
+      m_servers[idx] = srv;
     else
       m_servers.push_back(srv);
   }

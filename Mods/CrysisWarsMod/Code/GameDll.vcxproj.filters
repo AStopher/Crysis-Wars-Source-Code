@@ -739,6 +739,9 @@
     <ClInclude Include="GameActions.h">
       <Filter>Game Files</Filter>
     </ClInclude>
+    <ClInclude Include="ServerSlots.h">
+      <Filter>Game Files</Filter>
+    </ClInclude>
     <ClInclude Include="GameCVars.h">
       <Filter>Game Files</Filter>
     </ClInclude>

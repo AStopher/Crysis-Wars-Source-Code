@@ -30,6 +30,7 @@
 #include "Menus/FlashMenuObject.h"
 #include "Menus/MPHub.h"
 #include "INetworkService.h"
+#include "ServerSlots.h"
 
 static void BroadcastChangeSafeMode( ICVar * )
 {
@@ -99,6 +100,9 @@ void CmdListInvisiblePlayers(IConsoleCmdArgs* cmdArgs)
 // no other types of cvars are allowed to be defined here!
 void SCVars::InitCVars(IConsole *pConsole)
 {
+	// Replace the engine's slot limit without changing the configured default.
+	m_pMaxPlayers = cry::slots::Install(pConsole->GetCVar("sv_maxplayers"));
+
 	//client cvars
 	pConsole->Register("cl_hud",&cl_hud,1,0,"Show/Hide the HUD", CHUDCommon::HUD);
 	pConsole->Register("cl_fov", &cl_fov, 60.0f, 0, "field of view.");
@@ -608,6 +612,8 @@ void SCVars::InitCVars(IConsole *pConsole)
 void SCVars::ReleaseCVars()
 {
 	IConsole* pConsole = gEnv->pConsole;
+
+	cry::slots::Detach(m_pMaxPlayers, pConsole->GetCVar("sv_maxplayers"));
 
 	pConsole->UnregisterVariable("cl_fov", true);
 	pConsole->UnregisterVariable("cl_bob", true);

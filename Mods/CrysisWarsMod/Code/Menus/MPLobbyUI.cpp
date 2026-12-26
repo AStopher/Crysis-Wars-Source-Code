@@ -17,6 +17,7 @@ History:
 #include "OptionsManager.h"
 #include "GameNetworkProfile.h"
 #include "GameCVars.h"
+#include "ServerSlots.h"
 
 static const char* MPPath = "_root.Root.MainMenu.MultiPlayer.\0";
 
@@ -114,7 +115,7 @@ struct CMPLobbyUI::SServerFilter
     }
     if( m_minping!=0 && i.m_ping > m_minping )
       return false;
-    if( m_notfull && i.m_maxPlayers == i.m_numPlayers)
+    if(m_notfull && !cry::slots::HasRoom(i.m_numPlayers, i.m_maxPlayers))
       return false;
     if( m_notempty && i.m_numPlayers == 0)
       return false;
@@ -314,6 +315,8 @@ struct SMPServerList
           AddToRecent(idx);
       }
     
+      if(srv.m_numPlayers != m_allServers[idx].m_numPlayers || srv.m_maxPlayers != m_allServers[idx].m_maxPlayers)
+        m_dirty = true;
       m_allServers[idx] = srv;
       
       m_allServers[idx].m_ping = ping;
@@ -1520,25 +1523,7 @@ void  CMPLobbyUI::DisplayServerList()
 
     const SServerInfo &server = m_serverlist->m_allServers[m_serverlist->m_all[idx]];
 
-    itoa(server.m_numPlayers, convert, 10);
-    if (server.m_numPlayers < 10)
-    {
-      convert[1] = convert[0];
-      convert[0] = ' ';
-    }
-    convert[2] = '\0';
-
-    strcpy(uiNumPlayers, convert);
-    strcat(uiNumPlayers, " / \0");
-
-    itoa(server.m_maxPlayers, convert, 10);
-    if (server.m_maxPlayers < 10)
-    {
-      convert[1] = ' ';
-    }
-    convert[2] = '\0';
-
-    strcat(uiNumPlayers, convert);
+    cry::slots::FormatCounts(uiNumPlayers, server.m_numPlayers, server.m_maxPlayers);
 
     _snprintf(uiIP,32,"%d.%d.%d.%d",server.m_publicIP&0xFF,(server.m_publicIP>>8)&0xFF,(server.m_publicIP>>16)&0xFF,(server.m_publicIP>>24)&0xFF);
     uiIP[31] = 0;
