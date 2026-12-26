@@ -188,10 +188,18 @@ namespace
 		char counts[32]{};
 		FormatCounts(counts, 1, 9);
 		CHECK(std::string_view(counts) == " 1 / 9 ");
+		FormatCounts(counts, 99, 99);
+		CHECK(std::string_view(counts) == "99 / 99");
+		FormatCounts(counts, 0, 100);
+		CHECK(std::string_view(counts) == "0/100");
 		FormatCounts(counts, 100, 128);
-		CHECK(std::string_view(counts) == "100 / 128");
+		CHECK(std::string_view(counts) == "100/128");
+		FormatCounts(counts, 999, 999);
+		CHECK(std::string_view(counts) == "999/999");
+		FormatCounts(counts, 100, 99);
+		CHECK(std::string_view(counts) == "100/99");
 		FormatCounts(counts, INT_MAX, INT_MAX);
-		CHECK(std::string_view(counts) == "2147483647 / 2147483647");
+		CHECK(std::string_view(counts) == "2147483647/2147483647");
 	}
 
 	struct TestChannel

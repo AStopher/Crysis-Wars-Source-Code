@@ -37,7 +37,10 @@ namespace cry::slots
 
 	inline void FormatCounts(char (&buffer)[32], int players, int capacity)
 	{
-		// Retain the two-column alignment for small counts without truncating larger ones.
-		std::snprintf(buffer, sizeof(buffer), "%2d / %-2d", players, capacity);
+		// Keep three-digit player counts within the original seven characters.
+		if (players >= 100 || capacity >= 100)
+			std::snprintf(buffer, sizeof(buffer), "%d/%d", players, capacity);
+		else
+			std::snprintf(buffer, sizeof(buffer), "%2d / %-2d", players, capacity);
 	}
 }

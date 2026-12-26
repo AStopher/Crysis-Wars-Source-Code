@@ -57,6 +57,6 @@ sv_maxplayers 64
 
 The [original workaround](http://www.cryengine.com/community/viewtopic.php?t=66401) replaces the engine's change callback for the lifetime of the mod. It preserves an existing setting of 2 or higher and enforces a minimum of 2. It leaves the default unchanged. Reapply a setting that the engine already clamped during startup. Check the final value with `sv_maxplayers` after using the host menu.
 
-The lobby passes the full count to Flash. Quick Game excludes full and over-capacity servers. The engine, protocol, maps and UI assets can still impose limits. Test actual joins above 32, the scoreboard, map changes and performance on your target server before advertising extra slots.
+The lobby uses a compact count such as `100/128` for three-digit values. This keeps both counts within the seven characters used for `99 / 99`. Quick Game excludes full and over-capacity servers. The engine, protocol, maps and UI assets can still impose limits. Test actual joins above 32, the scoreboard, map changes and performance on your target server before advertising extra slots.
 
 The SDK exposes no getter for the prior callback. Stop and restart the process when switching back to the stock game.
