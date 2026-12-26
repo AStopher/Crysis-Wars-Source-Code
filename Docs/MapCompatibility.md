@@ -10,7 +10,7 @@ From the SDK root, run the following on a ZIP containing one multiplayer map.
 .\Tests\Test-ServerMap.ps1 -Path .\island.zip -GameType PowerStruggle
 ```
 
-The checker reads the archive in memory. It never installs content or executes the map. The expected root is `multiplayer/ps/<name>/` or `multiplayer/ia/<name>/`, optionally below `Levels` or `Game/Levels`. It expects a matching `<name>.xml` with multiplayer rules and a ZIP-format `level.pak` with `levelinfo.xml` and mission XML.
+The checker reads the archive in memory. It never installs content or executes the map. The expected root is `multiplayer/ps/<name>/`, `multiplayer/ia/<name>/` or `multiplayer/tia/<name>/`, optionally below `Levels` or `Game/Levels`. It expects a matching `<name>.xml` with multiplayer rules and a ZIP-format `level.pak` with `levelinfo.xml` and mission XML.
 
 * Compare the package path, Sandbox level name and rules. Fix discrepancies in a separate copy before installing.
 * Review mission scripts, embedded command nodes, engine test controls, missing graph nodes, extra code and files outside the level folder. Use `-ReportOnly` to receive all review findings in the result object. By default a finding fails the check.

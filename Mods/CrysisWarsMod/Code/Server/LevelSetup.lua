@@ -9,7 +9,7 @@ local api = {}
 local function key(name)
     if type(name) ~= "string" then return end
     name = string.lower(name):gsub("\\", "/"):gsub("^game/levels/", ""):gsub("^levels/", ""):gsub("/$", "")
-    if not (name:match("^multiplayer/ia/.+") or name:match("^multiplayer/ps/.+")) then return end
+    if not (name:match("^multiplayer/ia/.+") or name:match("^multiplayer/tia/.+") or name:match("^multiplayer/ps/.+")) then return end
     if name:find("//", 1, true) or name:find("[:%c]") or name:sub(-1) == "/" then return end
     for part in name:gmatch("[^/]+") do
         if part == "." or part == ".." then return end

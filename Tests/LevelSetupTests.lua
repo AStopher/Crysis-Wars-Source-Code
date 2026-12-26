@@ -85,4 +85,10 @@ assert(setup:SDKStart(rules))
 name = "multiplayer/ia/unregistered"
 assert(not setup:SDKStart(rules))
 assert(removed == 5 and points == 0)
+name = "multiplayer/tia/example"
+rules.class = "TeamInstantAction"
+assert(setup.Add(name, {{class = "SpawnPoint"}}))
+assert(setup:SDKStart(rules) and points == 1)
+setup:SDKReset(rules)
+assert(removed == 6 and points == 0)
 print("LevelSetup checks passed.")

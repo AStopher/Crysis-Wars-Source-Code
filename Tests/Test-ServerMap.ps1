@@ -112,8 +112,8 @@ $outer = [IO.Compression.ZipFile]::OpenRead($file.FullName)
 try {
     $package = Read-Index $outer
     $paths = @($package.Keys | Where-Object { $_ -match '(^|/)level\.pak$' })
-    if ($paths.Count -ne 1 -or $paths[0] -notmatch '^((?:game/)?levels/)?(multiplayer/(ia|ps)/([^/]+))/level\.pak$') {
-        throw 'Expected one multiplayer/ia or multiplayer/ps map with a level.pak.'
+    if ($paths.Count -ne 1 -or $paths[0] -notmatch '^((?:game/)?levels/)?(multiplayer/(ia|tia|ps)/([^/]+))/level\.pak$') {
+        throw 'Expected one multiplayer/ia, multiplayer/tia or multiplayer/ps map with a level.pak.'
     }
     $level = $Matches[2].ToLowerInvariant()
     $folder = $Matches[3]
@@ -133,6 +133,7 @@ try {
         Add-Finding 'The requested game type is absent from map metadata.'
     }
     if (($folder -eq 'ps' -and $rules -notcontains 'PowerStruggle') -or
+        ($folder -eq 'tia' -and $rules -notcontains 'TeamInstantAction') -or
         ($folder -eq 'ia' -and $rules.Count -eq 1 -and $rules -contains 'PowerStruggle')) {
         Add-Finding 'The map folder and game rules disagree.'
     }

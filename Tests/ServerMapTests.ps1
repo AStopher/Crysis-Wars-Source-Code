@@ -18,13 +18,15 @@ function Write-XmlEntry($Archive, [string]$Name, [string]$Xml) {
 }
 
 function Write-Example([string]$Variant) {
-    $folder = if ($Variant -eq 'Folder') { 'ia' } else { 'ps' }
+    $folder = if ($Variant -eq 'Folder') { 'ia' } elseif ($Variant -like 'Team*') { 'tia' } else { 'ps' }
+    $level = if ($folder -eq 'tia') { 'TIA' } else { 'PS' }
+    $rule = if ($Variant -eq 'Team') { 'TeamInstantAction' } else { 'PowerStruggle' }
     $dir = "multiplayer/$folder/island/"
     $pak = [IO.MemoryStream]::new()
     try {
         $inner = [IO.Compression.ZipArchive]::new($pak, [IO.Compression.ZipArchiveMode]::Create, $true)
         try {
-            Write-XmlEntry $inner 'levelinfo.xml' '<LevelInfo Name="Game\Levels\Multiplayer\PS\Island"><Missions><Mission Name="Mission0"/></Missions></LevelInfo>'
+            Write-XmlEntry $inner 'levelinfo.xml' ('<LevelInfo Name="Game\Levels\Multiplayer\' + $level + '\Island"><Missions><Mission Name="Mission0"/></Missions></LevelInfo>')
             $target = if ($Variant -eq 'Edge') { 7 } else { 2 }
             $xml = '<Mission><FlowGraph><Nodes><Node Id="1"/><Node Id="2"/></Nodes><Edges><Edge nodeIn="1" nodeOut="' + $target + '"/></Edges></FlowGraph></Mission>'
             if ($Variant -eq 'DTD') { $xml = '<!DOCTYPE Mission []>' + $xml }
@@ -36,7 +38,7 @@ function Write-Example([string]$Variant) {
         try {
             $outer = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
             try {
-                Write-XmlEntry $outer ($dir + 'island.xml') '<MetaData><Gamerules MP1="PowerStruggle"/></MetaData>'
+                Write-XmlEntry $outer ($dir + 'island.xml') ('<MetaData><Gamerules MP1="' + $rule + '"/></MetaData>')
                 Write-Entry $outer ($dir + 'level.pak') $pak.ToArray()
                 if ($Variant -eq 'Path') { Write-XmlEntry $outer '../file.xml' '<File/>' }
             } finally { $outer.Dispose() }
@@ -53,7 +55,11 @@ try {
     $result = & $checker $path -GameType InstantAction -ReportOnly
     if ($result.Passed -or $result.Findings.Count -ne 1) { throw 'Wrong game type accepted.' }
 
-    foreach ($variant in 'Folder', 'Edge', 'Script') {
+    Write-Example 'Team'
+    $result = & $checker $path -GameType TeamInstantAction
+    if (!$result.Passed) { throw 'Team Instant Action map rejected.' }
+
+    foreach ($variant in 'Folder', 'TeamWrongRule', 'Edge', 'Script') {
         Write-Example $variant
         $result = & $checker $path -ReportOnly
         if ($result.Passed -or !$result.Findings.Count) { throw "Missed $variant issue." }
