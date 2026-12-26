@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <ServerModName>ExampleSSM</ServerModName>
+    <ServerModCode>$(MSBuildThisFileDirectory)</ServerModCode>
+    <!-- Use only for hosts that require the legacy game exports at ordinals 2 and 3. -->
+    <LegacyServerOrdinals>false</LegacyServerOrdinals>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClInclude Include="$(ServerModCode)ServerModConfig.h" />
+    <ClCompile Include="$(ServerModCode)ExampleServer.cpp" />
+  </ItemGroup>
+</Project>

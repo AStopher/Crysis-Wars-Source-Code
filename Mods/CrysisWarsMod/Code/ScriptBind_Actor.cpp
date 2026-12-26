@@ -62,6 +62,13 @@ CScriptBind_Actor::CScriptBind_Actor(ISystem *pSystem)
 	SCRIPT_REG_FUNC(GetHeadDir);
 	SCRIPT_REG_FUNC(PostPhysicalize);
 	SCRIPT_REG_FUNC(GetChannel);
+#ifdef CRYSIS_SERVER_MOD
+	SCRIPT_REG_FUNC(GetProfileId);
+	SCRIPT_REG_FUNC(IsOnLadder);
+	SCRIPT_REG_FUNC(ShouldSwim);
+	SCRIPT_REG_FUNC(StopFire);
+	SCRIPT_REG_FUNC(RemoveAllExplosives);
+#endif
 	SCRIPT_REG_FUNC(IsPlayer);
 	SCRIPT_REG_FUNC(IsLocalClient);
 	SCRIPT_REG_FUNC(LinkToEntity);

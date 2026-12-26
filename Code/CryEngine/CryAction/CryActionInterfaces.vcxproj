@@ -64,6 +64,7 @@
     <ClInclude Include="IMovementController.h" />
     <ClInclude Include="IPlayerProfiles.h" />
     <ClInclude Include="ISaveGame.h" />
+    <ClInclude Include="ServerMod.h" />
     <ClInclude Include="ISubtitleManager.h" />
     <ClInclude Include="IUIDraw.h" />
     <ClInclude Include="IVehicleSystem.h" />

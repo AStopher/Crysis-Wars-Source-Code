@@ -95,6 +95,10 @@ void CScriptBind_GameRules::RegisterMethods()
 	SCRIPT_REG_TEMPLFUNC(KillPlayer, "playerId, dropItem, ragdoll, shooterId, weaponId, damage, material, headshot, melee, impulse");
 	SCRIPT_REG_TEMPLFUNC(MovePlayer, "playerId, pos, angles");
 	SCRIPT_REG_TEMPLFUNC(GetPlayerByChannelId, "channelId");
+#ifdef CRYSIS_SERVER_MOD
+	SCRIPT_REG_FUNC(GetPlayerByProfileId);
+	SCRIPT_REG_TEMPLFUNC(GetPlayerByPartialName, "name");
+#endif
 	SCRIPT_REG_TEMPLFUNC(GetChannelId, "playerId");
 	SCRIPT_REG_TEMPLFUNC(GetPlayerCount, "");
 	SCRIPT_REG_TEMPLFUNC(GetSpectatorCount, "");

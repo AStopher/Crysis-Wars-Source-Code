@@ -51,6 +51,13 @@ public:
 	virtual int GetHeadPos(IFunctionHandler *pH);
 	virtual int PostPhysicalize(IFunctionHandler *pH);
 	virtual int GetChannel(IFunctionHandler *pH);
+#ifdef CRYSIS_SERVER_MOD
+	int GetProfileId(IFunctionHandler* pH);
+	int IsOnLadder(IFunctionHandler* pH);
+	int ShouldSwim(IFunctionHandler* pH);
+	int StopFire(IFunctionHandler* pH);
+	int RemoveAllExplosives(IFunctionHandler* pH);
+#endif
 	virtual int IsPlayer(IFunctionHandler *pH);
 	virtual int IsLocalClient(IFunctionHandler *pH);
 	virtual int GetLinkedVehicleId(IFunctionHandler *pH);

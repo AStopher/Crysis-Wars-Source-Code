@@ -25,6 +25,9 @@
 #include "Actor.h"
 #include "SynchedStorage.h"
 #include <queue>
+#ifdef CRYSIS_SERVER_MOD
+#include <memory>
+#endif
 #include "Voting.h"
 #include "ShotValidator.h"
 
@@ -1232,6 +1235,11 @@ protected:
 	// when players are placed at the same location, some may end up underground
 	typedef std::map< EntityId, float > TSpawnPointUseTime;
 	TSpawnPointUseTime m_SpawnPointUseTime;
+
+#ifdef CRYSIS_SERVER_MOD
+	struct SServerMod;
+	std::unique_ptr<SServerMod> m_serverMod;
+#endif
 };
 
 #endif //__GAMERULES_H__

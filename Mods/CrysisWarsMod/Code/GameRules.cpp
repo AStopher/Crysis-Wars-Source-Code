@@ -43,6 +43,18 @@
 #include <StlUtils.h>
 #include <StringUtils.h>
 
+#ifdef CRYSIS_SERVER_MOD
+#include <ServerMod.h>
+#include <ServerModConfig.h>
+
+static_assert(cry::server::ServerMod<cry::server::ActiveMod>);
+
+struct CGameRules::SServerMod
+{
+	cry::server::ActiveMod instance;
+};
+#endif
+
 DbgPlotter	g_dbgPlotter;
 
 int CGameRules::s_invulnID = 0;
@@ -82,6 +94,9 @@ CGameRules::CGameRules()
 //------------------------------------------------------------------------
 CGameRules::~CGameRules()
 {
+#ifdef CRYSIS_SERVER_MOD
+	m_serverMod.reset();
+#endif
 	if (m_onCollisionFunc)
 	{
 		gEnv->pScriptSystem->ReleaseFunc(m_onCollisionFunc);
@@ -146,6 +161,14 @@ bool CGameRules::Init( IGameObject * pGameObject )
   
 	m_pGameFramework->GetIGameRulesSystem()->SetCurrentGameRules(this);
 	g_pGame->GetGameRulesScriptBind()->AttachTo(this);
+
+#ifdef CRYSIS_SERVER_MOD
+	if (gEnv->bServer && gEnv->bMultiplayer)
+	{
+		m_serverMod = std::make_unique<SServerMod>();
+		m_serverMod->instance.Initialize();
+	}
+#endif
 
 	// setup animation time scaling (until we have assets that cover the speeds we need timescaling).
 	GetISystem()->GetIAnimationSystem()->SetScalingLimits( Vec2(0.5f, 3.0f) );
@@ -595,12 +618,20 @@ bool CGameRules::OnClientConnect(int channelId, bool isReset)
 		}
 	}
 
+#ifdef CRYSIS_SERVER_MOD
+	if (pActor && m_serverMod)
+		m_serverMod->instance.OnConnect(cry::server::ReadClient(*m_pGameFramework, channelId), isReset);
+#endif
 	return pActor != 0;
 }
 
 //------------------------------------------------------------------------
 void CGameRules::OnClientDisconnect(int channelId, EDisconnectionCause cause, const char *desc, bool keepClient)
 {
+#ifdef CRYSIS_SERVER_MOD
+	if (m_serverMod)
+		m_serverMod->instance.OnDisconnect(cry::server::ReadClient(*m_pGameFramework, channelId), keepClient);
+#endif
 	if (m_pShotValidator)
 		m_pShotValidator->Disconnected(channelId);
 
@@ -642,7 +673,11 @@ void CGameRules::OnClientDisconnect(int channelId, EDisconnectionCause cause, co
 	if (channelit!=m_channelIds.end())
 		m_channelIds.erase(channelit);
 
+#ifdef CRYSIS_SERVER_MOD
+	CallScript(m_serverStateScript, "OnClientDisconnect", channelId, desc ? desc : "");
+#else
 	CallScript(m_serverStateScript, "OnClientDisconnect", channelId);
+#endif
 
 	return;
 }
@@ -654,6 +689,10 @@ bool CGameRules::OnClientEnteredGame(int channelId, bool isReset)
 	if (!pActor)
 		return false;
 
+#ifdef CRYSIS_SERVER_MOD
+	if (m_serverMod)
+		m_serverMod->instance.OnJoin(cry::server::ReadClient(*m_pGameFramework, channelId), isReset);
+#endif
 	if (g_pGame->GetServerSynchedStorage())
 		g_pGame->GetServerSynchedStorage()->OnClientEnteredGame(channelId);
 

@@ -51,6 +51,10 @@ public:
 		ScriptHandle shooterId, ScriptHandle weaponId, float damage, int material, int hit_type, Vec3 impulse);
 	int MovePlayer(IFunctionHandler *pH, ScriptHandle playerId, Vec3 pos, Vec3 angles);
 	int GetPlayerByChannelId(IFunctionHandler *pH, int channelId);
+#ifdef CRYSIS_SERVER_MOD
+	int GetPlayerByProfileId(IFunctionHandler* pH);
+	int GetPlayerByPartialName(IFunctionHandler* pH, const char* name);
+#endif
 	int GetChannelId(IFunctionHandler *pH, ScriptHandle playerId);
 	int GetPlayerCount(IFunctionHandler *pH);
 	int GetSpectatorCount(IFunctionHandler *pH);

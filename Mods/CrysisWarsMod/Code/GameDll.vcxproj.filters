@@ -154,6 +154,9 @@
     <ClCompile Include="GameFactory.cpp">
       <Filter>Game Files</Filter>
     </ClCompile>
+    <ClCompile Include="ServerModBindings.cpp">
+      <Filter>GameRules</Filter>
+    </ClCompile>
     <ClCompile Include="GameRules.cpp">
       <Filter>GameRules</Filter>
     </ClCompile>
@@ -1314,6 +1317,9 @@
     </Image>
   </ItemGroup>
   <ItemGroup>
+    <None Include="LegacyServer.def">
+      <Filter>Game Files</Filter>
+    </None>
     <None Include="GameActions.actions">
       <Filter>Game Files</Filter>
     </None>

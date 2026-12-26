@@ -5,6 +5,8 @@
 #include <Cry_Math.h>
 #include <ISystem.h>
 #include <IInput.h>
+#include <IScriptSystem.h>
+#include <IFlashPlayer.h>
 #include <IGameplayRecorder.h>
 #include <CryArray.h>
 #include <StlUtils.h>
@@ -13,6 +15,7 @@
 #include <cstdint>
 #include <type_traits>
 #include <string_view>
+#include <ServerMod.h>
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
 
 static_assert(__cplusplus >= 202002L);
@@ -190,6 +193,75 @@ namespace
 		CHECK(std::string_view(counts) == "2147483647 / 2147483647");
 	}
 
+	struct TestChannel
+	{
+		int profile;
+		int GetProfileId() const { return profile; }
+	};
+
+	struct TestFramework
+	{
+		TestChannel channel;
+		TestChannel* GetNetChannel(int id) { return id == 17 ? &channel : nullptr; }
+	};
+
+	struct LegacyMod
+	{
+		static inline int stage = 0;
+		static inline int players = 0;
+		void Initialize() { CHECK(stage++ == 0); }
+
+		struct Player
+		{
+			Player() { ++players; }
+			~Player() { --players; }
+			void OnConnect(int id) { CHECK(id == 17 && stage++ == 1); }
+			void OnJoin(int id) { CHECK(id == 17 && stage++ == 2); }
+			void OnDisconnect(int id) { CHECK(id == 17 && stage++ == 3); }
+		};
+	};
+
+	void TestServerMod()
+	{
+		using namespace cry::server;
+		TestFramework game{{16777216}};
+		const Client first = ReadClient(game, 17);
+		++game.channel.profile;
+		const Client second = ReadClient(game, 17);
+		CHECK(first.channelId == 17 && first.profileId == 16777216);
+		CHECK(std::string_view(first.ProfileText()) == "16777216");
+		CHECK(std::string_view(second.ProfileText()) == "16777217");
+		CHECK(std::string_view(Client(17, INT_MAX).ProfileText()) == "2147483647");
+		CHECK(std::string_view(Client(17, -1).ProfileText()).empty());
+		const Client missing = ReadClient(game, 23);
+		CHECK(missing.channelId == 23 && missing.profileId == 0 && !*missing.ProfileText());
+
+		CHECK(ReadClient(game, 65536 + 17).profileId == 0);
+		ScriptAnyValue scriptValue(second.ProfileText());
+		const char* scriptText = nullptr;
+		CHECK(scriptValue.CopyTo(scriptText) && std::string_view(scriptText) == "16777217");
+		const SFlashVarValue flashValue(second.ProfileText());
+		CHECK(std::string_view(flashValue.GetConstStrPtr()) == "16777217");
+
+		const int profiles[] = {first.profileId, second.profileId, 0, INT_MAX, first.profileId};
+		const auto lookup = [&](int i) { return profiles[i]; };
+		CHECK(FindProfile("16777216", 4, lookup) == 0);
+		CHECK(FindProfile("16777217", 4, lookup) == 1);
+		CHECK(FindProfile("2147483647", 4, lookup) == 3);
+		CHECK(FindProfile("16777216", 5, lookup) == -1);
+		for (const auto* invalid : {"", "0", "1", "016777216", "-1", "16777216x", "1e8", "2147483648"})
+			CHECK(FindProfile(invalid, 4, lookup) == -1);
+
+		static_assert(ServerMod<LegacyPlayerAdapter<LegacyMod>>);
+		LegacyPlayerAdapter<LegacyMod> adapter;
+		adapter.Initialize();
+		adapter.OnConnect(first, false);
+		CHECK(LegacyMod::players == 0);
+		adapter.OnJoin(first, true);
+		adapter.OnDisconnect(first, false);
+		CHECK(LegacyMod::stage == 4 && LegacyMod::players == 0);
+	}
+
 	void TestEventData()
 	{
 		for (const uint32 id : {0u, 1u, 0x80000000u, 0xffffffffu})
@@ -210,5 +282,6 @@ int main()
 	TestByteOrder();
 	TestEventData();
 	TestServerSlots();
+	TestServerMod();
 	std::puts("SDK checks passed.");
 }

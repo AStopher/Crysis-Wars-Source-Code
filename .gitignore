@@ -6,6 +6,7 @@
 *.user
 *.userosscache
 *.sln.docstates
+ServerMod.local.props
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
