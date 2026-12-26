@@ -43,6 +43,10 @@ Use the [server mod guide](Docs/ServerMods.md) to build the example, add C++20 c
 
 For custom maps, use the [map compatibility guide](Docs/MapCompatibility.md) to check a ZIP before installation, query the level catalogue and register a trusted server setup.
 
+## HTTPS map downloads
+
+Set `net_mapDownloadURL` to a direct HTTPS ZIP on the server. Clients need the rebuilt GameDll. See [HTTPS setup and tests](Docs/HttpsMaps.md) for package layout, transfer checks and deployment instructions.
+
 ## Server player slots
 
 Set `sv_maxplayers` in `server.cfg` or the server console after the mod loads and before starting a map. For example, to request 64 slots, use

@@ -325,8 +325,12 @@ namespace
 	}
 }
 
-int main()
+void TestMapDownloads(int argc, char** argv);
+
+int main(int argc, char** argv)
 {
+	try { TestMapDownloads(argc, argv); }
+	catch (const std::exception&) { return EXIT_FAILURE; }
 	TestArrays();
 	TestKeys();
 	TestByteOrder();

@@ -100,6 +100,12 @@
       <Filter>Item Files\Weapon Files\Fire Modes</Filter>
     </ClCompile>
     <ClCompile Include="DllMain.cpp" />
+    <ClCompile Include="HttpsMap.cpp">
+      <Filter>Game Files</Filter>
+    </ClCompile>
+    <ClCompile Include="MapArchive.cpp">
+      <Filter>Game Files</Filter>
+    </ClCompile>
     <ClCompile Include="DownloadTask.cpp">
       <Filter>Game Files</Filter>
     </ClCompile>
@@ -702,6 +708,9 @@
     </ClInclude>
     <ClInclude Include="Detonate.h">
       <Filter>Item Files\Weapon Files\Fire Modes</Filter>
+    </ClInclude>
+    <ClInclude Include="HttpsMap.h">
+      <Filter>Game Files</Filter>
     </ClInclude>
     <ClInclude Include="DownloadTask.h">
       <Filter>Game Files</Filter>

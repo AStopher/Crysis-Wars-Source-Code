@@ -68,6 +68,7 @@
     </ResourceCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ModuleDefinitionFile Condition="'$(ServerModProps)' != '' and '$(LegacyServerOrdinals)' == 'true'">$(ProjectDir)LegacyServer.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
@@ -100,6 +101,12 @@
     <ClCompile Include="Detonate.cpp" />
     <ClCompile Include="DllMain.cpp" />
     <ClCompile Include="DownloadTask.cpp" />
+    <ClCompile Include="HttpsMap.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="MapArchive.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="EMPField.cpp" />
     <ClCompile Include="Environment\BattleDust.cpp" />
     <ClCompile Include="Environment\FlowTornado.cpp" />
@@ -307,6 +314,7 @@
     <ClInclude Include="DebugGun.h" />
     <ClInclude Include="Detonate.h" />
     <ClInclude Include="DownloadTask.h" />
+    <ClInclude Include="HttpsMap.h" />
     <ClInclude Include="EMPField.h" />
     <ClInclude Include="Environment\BattleDust.h" />
     <ClInclude Include="Environment\FlowTornado.h" />

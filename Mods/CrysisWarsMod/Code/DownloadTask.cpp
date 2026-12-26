@@ -13,15 +13,47 @@ History:
 #include "StdAfx.h"
 
 #include "DownloadTask.h"
+#include "HttpsMap.h"
+#include <utility>
 
 #include "INetworkService.h"
 
 #include "Game.h"
 
+namespace
+{
+	int DownloadResult(cry::downloads::Result result)
+	{
+		using Result = cry::downloads::Result;
+		switch (result)
+		{
+		case Result::complete: return eDS_Done;
+		case Result::cancelled: return eFDE_RequestCancelled;
+		case Result::invalidUrl: return eFDE_ParseURLFailed;
+		case Result::lookup: return eFDE_HostLookupFailed;
+		case Result::connection: return eFDE_ConnectFailed;
+		case Result::encryption: return eFDE_EncryptionError;
+		case Result::rejected: return eFDE_RequestRejected;
+		case Result::unauthorized: return eFDE_Unauthorized;
+		case Result::forbidden: return eFDE_Forbidden;
+		case Result::missing: return eFDE_FileNotFound;
+		case Result::server: return eFDE_ServerError;
+		case Result::write: return eFDE_FileWriteFailed;
+		case Result::diskFull: return eDS_DiskFull;
+		case Result::incomplete: return eFDE_FileIncomplete;
+		case Result::tooLarge: return eFDE_FileTooBig;
+		case Result::invalidArchive: return eDS_Error_Checksum;
+		case Result::memory: return eFDE_OutOfMemory;
+		default: return eFDE_BadResponse;
+		}
+	}
+}
+
 static bool s_enableDLLogging = true;
 
 CDownloadTask::CDownloadTask()
 {
+	m_retiring.reserve(4);
 	m_currentDownload.destFilename.clear();
 	m_currentDownload.md5 = 0;
 	m_currentDownload.sourceFilename.clear();
@@ -37,6 +69,7 @@ CDownloadTask::CDownloadTask()
 
 CDownloadTask::~CDownloadTask()
 {
+	m_pListener = nullptr;
 	StopDownloadTask();
 }
 
@@ -45,13 +78,41 @@ bool CDownloadTask::StartMapDownload(SFileDownloadParameters& dl, int attempts, 
 	if(IsDownloadTaskInProgress())
 		return false;
 
-	if(s_enableDLLogging)
-		CryLog("Starting map download from %s", dl.sourceFilename.c_str());
+	const auto scheme = cry::downloads::Protocol(dl.sourceFilename.c_str());
+	if (scheme == cry::downloads::Scheme::invalid || !GetUserDataFolder(m_downloadFolderPath))
+		return false;
 
-	// download to %USER%/levels/<download>.zip
-	//	 and then extract it from there.
-	GetUserDataFolder(m_downloadFolderPath);
-	m_downloadFolderPath += "Levels/" + dl.destPath;
+	m_downloadFolderPath += "Levels/";
+	if (scheme == cry::downloads::Scheme::https)
+	{
+		// The lobby downloads one map archive into the user's Levels folder.
+		// Never treat a server's URL or Content-Disposition as a local filename.
+		const auto* info = g_pGame->GetIGameFramework()->GetStoredServerInfo();
+		if (!info || info->levelName.empty() || !dl.destPath.empty() || dl.pStream || dl.md5 ||
+		    m_retiring.size() >= 4)
+			return false;
+		CreateDestinationFolder(m_downloadFolderPath);
+		char path[ICryPak::g_nMaxPath];
+		const char* folder = gEnv->pCryPak->AdjustFileName(m_downloadFolderPath.c_str(), path,
+			ICryPak::FLAGS_FOR_WRITING | ICryPak::FLAGS_NO_MASTER_FOLDER_MAPPING);
+		if (!folder || !*folder) return false;
+
+		try
+		{
+			m_https = std::make_unique<cry::downloads::HttpsMap>(dl.sourceFilename.c_str(), folder,
+				info->levelName.c_str(), dl.fileSize, attempts);
+		}
+		catch (const std::exception&)
+		{
+			return false;
+		}
+		m_downloadState = eDS_Downloading;
+		m_pListener = pListener;
+		return true;
+	}
+
+	// Preserve the engine transport for legacy HTTP maps.
+	m_downloadFolderPath += dl.destPath;
 	CreateDestinationFolder(m_downloadFolderPath);
 	m_currentDownload = dl;
 	m_downloadList.push_back(dl);
@@ -71,7 +132,7 @@ bool CDownloadTask::StartPatchDownload(SFileDownloadParameters& dl)
 	if(s_enableDLLogging)
 		CryLog("Downloading patch");
 
-	GetUserDataFolder(m_downloadFolderPath);
+	if (!GetUserDataFolder(m_downloadFolderPath)) return false;
 	CreateDestinationFolder(m_downloadFolderPath);
 	dl.destPath = m_downloadFolderPath;
 	m_currentDownload = dl;
@@ -98,6 +159,29 @@ bool CDownloadTask::StartPatchDownload(SFileDownloadParameters& dl)
 
 void CDownloadTask::Update()
 {
+	std::erase_if(m_retiring, [](const auto& item)
+	{
+		return item->Status() != cry::downloads::Result::running;
+	});
+
+	if (m_https)
+	{
+		const auto result = m_https->Status();
+		if (result == cry::downloads::Result::running)
+		{
+			if (m_pListener) m_pListener->OnDownloadProgress(m_https->Progress());
+			return;
+		}
+
+		// Detach before dispatch so a callback can safely start another request.
+		// The local owner keeps the archive alive until CryPak finishes with it.
+		auto finished = std::move(m_https);
+		auto* listener = std::exchange(m_pListener, nullptr);
+		m_downloadState = eDS_None;
+		if (listener) listener->OnDownloadFinished(DownloadResult(result), finished->Path());
+		return;
+	}
+
 	if(m_downloadState == eDS_None && m_downloadList.empty())
 		return;
 
@@ -139,35 +223,40 @@ void CDownloadTask::Update()
 	}
 }
 
+void CDownloadTask::DetachListener(IDownloadTaskListener* listener)
+{
+	if (listener && listener == m_pListener)
+	{
+		m_pListener = nullptr;
+		StopDownloadTask();
+	}
+}
+
 void CDownloadTask::StopDownloadTask()
 {
-	if(s_enableDLLogging)
-		CryLog("Stopping all downloads");
-
-	// update listener then forget about it.
-	if(m_pListener)
-		m_pListener->OnDownloadFinished(eFDE_RequestCancelled, NULL);
-	m_pListener = NULL;
-
-	// cancel pending downloads
-	INetworkService* pserv = g_pGame->GetIGameFramework()->GetISystem()->GetINetwork()->GetService("GameSpy");
-	if(pserv)
+	auto* listener = std::exchange(m_pListener, nullptr);
+	if (m_https)
 	{
-		IFileDownloader* pfd = pserv->GetFileDownloader();
-		if(pfd && pfd->IsAvailable())
-		{
-			pfd->Stop();
-			m_downloadState = eDS_None;
-			m_downloadList.clear();
-			m_currentDownload.sourceFilename.clear();
-			m_downloadAttempt = 0;
-		}
+		m_https->Cancel();
+		// Do not wait for an outstanding socket read in a menu callback.
+		m_retiring.push_back(std::move(m_https));
 	}
+	else if (m_downloadState == eDS_Downloading && g_pGame)
+	{
+		auto service = g_pGame->GetIGameFramework()->GetISystem()->GetINetwork()->GetService("GameSpy");
+		if (auto* downloader = service ? service->GetFileDownloader() : nullptr)
+			downloader->Stop();
+	}
+	m_downloadState = eDS_None;
+	m_downloadList.clear();
+	m_currentDownload.sourceFilename.clear();
+	m_downloadAttempt = 0;
+	if (listener) listener->OnDownloadFinished(eFDE_RequestCancelled, nullptr);
 }
 
 bool CDownloadTask::IsDownloadTaskInProgress() const
 {
-	return (m_downloadState != eDS_None);
+	return m_downloadState != eDS_None || !m_downloadList.empty();
 }
 
 int CDownloadTask::GetNumberOfFilesRemaining() const
@@ -177,6 +266,7 @@ int CDownloadTask::GetNumberOfFilesRemaining() const
 
 float CDownloadTask::GetCurrentFileProgress() const
 {
+	if (m_https) return m_https->Progress();
  	INetworkService* pserv = g_pGame->GetIGameFramework()->GetISystem()->GetINetwork()->GetService("GameSpy");
  	if(pserv)
  	{
@@ -316,8 +406,8 @@ int CDownloadTask::ValidateDownload()
 				CryLog("Download failed, giving up: %s", m_currentDownload.destFilename.c_str());
 
 			// update listener
-			if(m_pListener)
-				m_pListener->OnDownloadFinished(state, NULL);
+			if (auto* listener = std::exchange(m_pListener, nullptr))
+				listener->OnDownloadFinished(state, nullptr);
 		}
 	}
 
@@ -326,8 +416,8 @@ int CDownloadTask::ValidateDownload()
 		if(s_enableDLLogging)
 			CryLog("File downloaded ok");
 
-		if(m_pListener)
-			m_pListener->OnDownloadFinished(state, fileName);
+		if (auto* listener = std::exchange(m_pListener, nullptr))
+			listener->OnDownloadFinished(state, fileName);
 	}
 
 	return state;
@@ -351,7 +441,7 @@ bool CDownloadTask::FileExists(string file, int expectedSize)
 			if(pPak->FGetSize(pFile) != expectedSize)
 				ok = false;
 		}
-		pPak->FClose(pFile);
+		if (pFile) pPak->FClose(pFile);
 	}
 
 	return ok;
@@ -360,7 +450,9 @@ bool CDownloadTask::FileExists(string file, int expectedSize)
 bool CDownloadTask::GetUserDataFolder(string& path)
 {
 	// can't save into the game folder, so we must use the My Games folder instead.
-	path = gEnv->pCryPak->GetAlias("%USER%");
+	const char* user = gEnv->pCryPak ? gEnv->pCryPak->GetAlias("%USER%", false) : nullptr;
+	if (!user || !*user) return false;
+	path = user;
 	path += "/Downloads/";
 	return true;
 }

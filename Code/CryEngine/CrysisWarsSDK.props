@@ -4,6 +4,8 @@
     <ClCompile>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <ConformanceMode>true</ConformanceMode>
+      <!-- Match platform.h for translation units built without the game precompiled header. -->
+      <PreprocessorDefinitions Condition="'$(Configuration)' == 'Debug'">_ITERATOR_DEBUG_LEVEL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <WarningLevel>Level3</WarningLevel>
       <AdditionalOptions>/bigobj /Zc:__cplusplus /source-charset:.1252 %(AdditionalOptions)</AdditionalOptions>
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)CryCommon;$(MSBuildThisFileDirectory)CryAction;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>

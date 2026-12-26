@@ -279,6 +279,7 @@ public:
 
 	void MapDownloadPromptUser(const char* url, bool levelPresent);
 	void MapDownloadBegin();
+	bool MatchesDownload() const;
 	void ShowMapDownload(const char* str);
 	void CloseMapDownload();
 	void SetMapDownloadProgress(int percentage);
@@ -317,7 +318,7 @@ private:
 	bool														m_trustedIPsLoaded;
 	std::unique_ptr<STSPDownload>			m_trustedDownload;
 
-	string													m_downloadURL;	// stored URL to download map from
+	string m_downloadURL, m_downloadLevel, m_downloadHost, m_downloadPort;
 };
 
 

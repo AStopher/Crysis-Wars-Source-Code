@@ -1,0 +1,46 @@
+# HTTPS map downloads
+
+The client GameDll accepts a direct HTTPS URL supplied by the server's existing `net_mapDownloadURL` setting. For example, a server hosting a map called Island could use
+
+```text
+net_mapDownloadURL https://maps.example.org/levels/island.zip
+```
+
+The URL must return the ZIP itself. A web page, login form or file-sharing preview will fail. Keep the map name and ruleset in the archive consistent with the server. A server running `multiplayer/ps/island` needs a ZIP with `multiplayer/ps/island/level.pak` and the other files from that export at their usual locations. Run the [map review](MapCompatibility.md) before publishing the archive. Keep server and client map files identical.
+
+## What changes on a client
+
+* Install the matching rebuilt client DLL. A server-side mod alone cannot change the downloader in an older client. The SDK uses Windows WinHTTP for HTTPS map transfers, independently of the legacy network service. Existing HTTP map downloads and the patch downloader retain the engine transport.
+* The player still chooses whether to download. The prompt and progress UI show the origin. Use ASCII URLs, percent-encode UTF-8 where needed and avoid embedded credentials. Query parameters are supported. Treat the URL sent by a server as public.
+* The [WinHTTP request](https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpopenrequest) uses Windows certificate and host checks. [Request options](https://learn.microsoft.com/en-us/windows/win32/winhttp/option-flags) disable automatic authentication and cookies and disallow a redirect to HTTP. Use a valid certificate for the hostname and a CA trusted by the client. No fallback to HTTP occurs after an HTTPS error.
+* The worker streams the response to a new file under the user's `Downloads/Levels` directory. The main thread updates progress, dispatches completion, extracts through CryPak and rescans the catalogue. Transfers without a known length show completion at the end. Cancellation detaches the listener immediately. An outstanding network operation may need to finish or time out before its file disappears.
+* Before retrying a connection, the menu checks the stored server, level and URL against the original request and compares available nonzero level checksums. Retry retains that information. Cancelling or declining clears it.
+
+## Package limits
+
+Use one standard ZIP, stored or deflated, up to 1 GiB compressed, 2 GiB total declared contents and 30,000 entries. Use ASCII file names and paths of up to 255 bytes. ZIP64, encryption, links, alternate path records, ambiguous names, duplicate paths, common executable extensions and files outside the requested multiplayer level are rejected. The SDK reads the outer ZIP's central directory and local headers. CryPak still performs the actual extraction.
+
+TLS protects the transfer to the selected host. It cannot establish that a map's contents are safe. This check does not execute, inspect or sanitize embedded game logic. Use trusted maps and test new versions in a separate installation. Extraction can modify an installed level, so keep a known working copy for rollback.
+
+## Verify a build
+
+From the repository root in PowerShell 7, after an x64 Profile build, run
+
+```powershell
+$tests = '.\BinTemp\x64\Profile\Tests\SDKTests.exe'
+& $tests
+.\Tests\Test-MapTls.ps1 -Tests $tests
+& $tests --archive .\island.zip multiplayer/ps/island
+```
+
+The first command runs offline checks. The second uses a temporary loopback TLS endpoint with an untrusted certificate and no changes to certificate trust. The third checks the outer archive against the requested level key.
+
+For an optional live check, set `CRYSIS_TEST_MAP_URL` to the HTTPS URL of the same public ZIP and run
+
+```powershell
+& $tests --https-map .\island.zip multiplayer/ps/island
+```
+
+The test downloads once, compares every byte to the local reference and checks temporary file cleanup. It does not extract the archive or launch the engine. Keep secrets out of test URLs and logs.
+
+Finally use a clean game installation to try a missing map and a version mismatch. Check consent, cancellation mid-transfer, retry, extraction, rescan and reconnect. Test an invalid certificate and wrong level name and confirm the client stays disconnected. Also retest a legacy HTTP map and a normal join with the map already installed.

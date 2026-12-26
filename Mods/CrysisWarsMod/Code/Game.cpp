@@ -130,6 +130,7 @@ CGame::~CGame()
   m_pFramework->UnregisterListener(this);
   ReleaseScriptBinds();
 	ReleaseActionMaps();
+	SAFE_DELETE(m_pDownloadTask);
 	SAFE_DELETE(m_pFlashMenuObject);
 	SAFE_DELETE(m_pOptionsManager);
 	m_pLCD.reset();
@@ -145,7 +146,6 @@ CGame::~CGame()
 	g_pGame = 0;
 	g_pGameCVars = 0;
 	g_pGameActions = 0;
-	SAFE_DELETE(m_pDownloadTask);
 }
 
 bool CGame::Init(IGameFramework *pFramework)

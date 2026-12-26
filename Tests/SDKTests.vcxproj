@@ -47,13 +47,18 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="SDKTests.cpp" />
+    <ClCompile Include="MapDownloadTests.cpp" />
+    <ClCompile Include="..\Mods\CrysisWarsMod\Code\HttpsMap.cpp" />
+    <ClCompile Include="..\Mods\CrysisWarsMod\Code\MapArchive.cpp" />
     <None Include="Test-GameDll.ps1" />
     <None Include="LevelSetupTests.lua" />
     <None Include="Test-ServerMap.ps1" />
+    <None Include="Test-MapTls.ps1" />
     <None Include="ServerMapTests.ps1" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

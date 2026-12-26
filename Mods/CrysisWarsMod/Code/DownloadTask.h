@@ -16,6 +16,10 @@ History:
 #pragma once
 
 #include "INetworkService.h"
+#include <memory>
+#include <vector>
+
+namespace cry::downloads { class HttpsMap; }
 
 // the status of the current task
 enum EDownloadState
@@ -52,6 +56,7 @@ public:
 
 	void Update();
 	void StopDownloadTask();
+	void DetachListener(IDownloadTaskListener* listener);
 
 	bool IsDownloadTaskInProgress() const;
 	int GetNumberOfFilesRemaining() const;
@@ -67,6 +72,9 @@ private:
 	bool CreateDestinationFolder(string& folder);
 
 	uint64 GetMD5FromString(const unsigned char* md5str);
+
+	std::unique_ptr<cry::downloads::HttpsMap> m_https;
+	std::vector<std::unique_ptr<cry::downloads::HttpsMap>> m_retiring;
 
 	EDownloadState m_downloadState;					// status of the current download task
 
