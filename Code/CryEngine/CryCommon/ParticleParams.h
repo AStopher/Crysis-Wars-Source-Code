@@ -12,6 +12,7 @@
 #ifndef _PARTICLEPARAMS_H_
 #define _PARTICLEPARAMS_H_ 1
 
+#include <cstdint>
 #include <ISplines.h>
 #include <Cry_Color.h>
 
@@ -85,7 +86,9 @@ public:
 	}
 	CChaosKey Jumble(void const* ptr) const
 	{
-		return CChaosKey( Jumble(m_Key ^ (uint32)ptr) );
+		// Retain the low 32 bits used by the original particle seed.
+		const auto seed = static_cast<uint32>(reinterpret_cast<std::uintptr_t>(ptr));
+		return CChaosKey(Jumble(m_Key ^ seed));
 	}
 
 	// Scale input range.

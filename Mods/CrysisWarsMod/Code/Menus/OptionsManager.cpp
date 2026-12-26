@@ -878,7 +878,7 @@ void COptionsManager::CCVarSink::OnElementFound(ICVar *pCVar)
 
 	size_t pos;
 
-	// replace \ with \\ 
+	// Escape backslashes in the saved value.
 	pos = 1;
 	for(;;)
 	{

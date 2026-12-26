@@ -629,10 +629,17 @@ size_t CryCrtSize(void *p)
 // If using CryMemoryManager, redefine new & delete for entire module.
 #if (!defined(_DEBUG) || defined(PS3)) && !defined(NOT_USE_CRY_MEMORY_MANAGER) && !defined(__SPU__)
 	#ifndef _LIB
-		void * __cdecl operator new   (size_t size) { return CryModuleMalloc(size); } 
-		void * __cdecl operator new[] (size_t size) { return CryModuleMalloc(size); }; 
-		void __cdecl operator delete  (void *p) { CryModuleFree(p); };
-		void __cdecl operator delete[](void *p) { CryModuleFree(p); };
+		void* __cdecl operator new(size_t size)
+		{
+			if (void* ptr = CryModuleMalloc(size ? size : 1))
+				return ptr;
+			throw std::bad_alloc();
+		}
+		void* __cdecl operator new[](size_t size) { return ::operator new(size); }
+		void __cdecl operator delete  (void *p) noexcept { CryModuleFree(p); }
+		void __cdecl operator delete[](void *p) noexcept { CryModuleFree(p); }
+		void __cdecl operator delete  (void *p, size_t) noexcept { CryModuleFree(p); }
+		void __cdecl operator delete[](void *p, size_t) noexcept { CryModuleFree(p); }
 	#endif//_LIB
 #endif //!defined(_DEBUG) && !defined(NOT_USE_CRY_MEMORY_MANAGER) && !defined(__SPU__)
 

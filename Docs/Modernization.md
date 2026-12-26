@@ -1,0 +1,28 @@
+# SDK migration and verification
+
+## What changed
+
+The native solution retains the original project GUIDs, source groups and 199 GameDll translation units. It uses the Windows SDK resource headers and the cursor and icon in the mod directory. Source files that the SDK includes directly from other files stay outside the compile list. The core build settings live in [CrysisWarsSDK.props](../Code/CryEngine/CrysisWarsSDK.props).
+
+The project uses conforming C++20, MSVC's C++ version macro, the original Windows-1252 source encoding and the DLL runtime. Profile retains the engine memory manager and Debug uses the debug runtime. The separate test executable uses the CRT to exercise the headers without a game installation.
+
+* The SDK hash map uses `std::unordered_map` with the existing hash and equality rules. Case-insensitive lookups still compare string contents.
+* Indexed events preserve the pointer-sized `GameplayEvent::extra` field. Use `EntityIdExtra` and `GetExtraEntityId` only for events that carry an entity ID.
+* The aligned array allocator preserves the existing prefix and 16-byte element alignment on both platforms. Copying during reallocation respects the smaller block. Sized and unsized deletes return memory to the same module.
+* A one-byte `SwapEndian` needs no type metadata. This removes the [original Debug link failure](https://stackoverflow.com/questions/24580523/) without changing the multi-byte path.
+* Owners use `std::unique_ptr` and the grab handler processes every item in order. If a mod implements `ILoadGame::GetSection`, update that override and move the section owner when transferring it.
+
+## Porting and release checks
+
+1. Start from a clean source checkout. Keep a copy of the working mod, its scripts and configuration. Build both architectures with matching platform tools.
+2. Run the SDK checks described in the [README](../README.md). Check that `CreateGame` and `CryModuleGetMemoryInfo` are exported for the correct host. A complete legacy GameDll owns the game instance. Do not load it beside a second GameDll.
+3. Rebuild local code that uses changed C++ types. A matching export table and pointer size cannot prove compatibility across compiler generations. In particular, check STL containers, memory ownership, serialization and any custom interfaces crossing a DLL boundary. Avoid transferring ownership of a CRT allocation between modules.
+4. Test a Profile build in an isolated game installation. Start the dedicated server, load a map, connect a compatible client, change maps, disconnect, reconnect and shut down. Inspect logs, script callbacks and scores. Check saves and reloads where the mod uses them. Repeat on each architecture you distribute.
+5. Keep the known working binary and scripts together for rollback. Stop the process before replacing files.
+
+## Further refactoring
+
+* Add reproducible host tests for startup, save sections, map changes and shutdown before changing the engine-facing interfaces.
+* Move more internal owners to RAII in small subsystems. Keep borrowed engine objects and reference-counted engine handles distinct. Check shutdown order in the game after each conversion.
+* Add bounds and lifetime tests for script arguments, console variables and UI buffers. Keep network field widths and serialization order stable.
+* Port one server extension at a time and record which callbacks and script bindings it needs. Maintain separate tests for source compatibility, loader entry points and full runtime behaviour.

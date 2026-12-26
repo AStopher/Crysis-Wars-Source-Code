@@ -148,7 +148,6 @@ gDisconnectErrors[] = {	{eDC_Unknown,"@ui_menu_disconnect_Generic"},
 											};
 
 CMPHub::CMPHub():
-m_menu(0),
 m_currentScreen(0),
 m_currentStartScreen(0),
 m_currentIngameScreen(0),
@@ -160,12 +159,6 @@ m_lastMenu(0),
 m_isInLogin(false)
 {
   gEnv->pNetwork->GetService("GameSpy");
-}
-
-CMPHub::~CMPHub()
-{
- // m_menu.reset(0);
- // m_profile.reset(0);
 }
 
 bool CMPHub::HandleFSCommand(const char* pCmd, const char* pArgs)
@@ -479,7 +472,7 @@ bool CMPHub::HandleFSCommand(const char* pCmd, const char* pArgs)
 			{
 				// don't cancel the download, so reshow the box.
 				SServerConnectionInfo* pInfo = g_pGame->GetIGameFramework()->GetStoredServerInfo();
-				ShowMapDownload(pInfo ? pInfo->levelDownloadURL : "");
+				ShowMapDownload(pInfo ? pInfo->levelDownloadURL.c_str() : "");
 			}
 			else if(!strcmp(pArgs, "cd_key_check_failed"))
 			{
@@ -1111,6 +1104,8 @@ struct STSPDownload: public IDownloadStream
 	bool  m_complete;
 	std::vector<uint8> m_data;
 };
+
+CMPHub::~CMPHub() = default;
 
 static bool GameSpyCheck()
 {

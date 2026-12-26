@@ -1347,7 +1347,7 @@ struct CGameNetworkProfile::SBuddies  : public INetworkProfileListener
   TBuddyRequestsMap       m_requests;
 
   TChatTextMap              m_buddyChats;
-  std::auto_ptr<SChatText>  m_globalChat;
+
 
   std::vector<SPendingOperation>  m_operations;
 

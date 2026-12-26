@@ -920,11 +920,11 @@ bool CMultipleGrabHandler::SetGrab(SmartScriptTable &rParams)
 
 		while(grabParamsTable->MoveNext(iter))
 		{
-			CAnimatedGrabHandler * handler = new CAnimatedGrabHandler (m_pActor);
+			auto handler = std::make_unique<CAnimatedGrabHandler>(m_pActor);
 			SmartScriptTable params;
 			iter.value.CopyTo (params);
 			result = handler->SetGrab(params) & result;
-			m_handlers.push_back (handler);
+			m_handlers.push_back(std::move(handler));
 		}
 
 		grabParamsTable->EndIteration(iter);
@@ -933,9 +933,8 @@ bool CMultipleGrabHandler::SetGrab(SmartScriptTable &rParams)
 	}
 	else
 	{
-		CAnimatedGrabHandler * handler = new CAnimatedGrabHandler (m_pActor);
-		m_handlers.push_back (handler);
-		return handler->SetGrab(rParams);
+		m_handlers.push_back(std::make_unique<CAnimatedGrabHandler>(m_pActor));
+		return m_handlers.back()->SetGrab(rParams);
 	}
 }
 
@@ -943,10 +942,8 @@ bool CMultipleGrabHandler::StartGrab()
 {
 	bool result = true;
 
-	std::vector <CAnimatedGrabHandler*>::iterator it = m_handlers.begin();
-	std::vector <CAnimatedGrabHandler*>::iterator end = m_handlers.end();
-	for ( ; it != end; ++it)
-		result = (*it)->StartGrab() & result;
+	for (const auto& handler : m_handlers)
+		result = handler->StartGrab() & result;
 
 	return result;
 }
@@ -979,10 +976,8 @@ bool CMultipleGrabHandler::SetDrop(SmartScriptTable &rParams)
 	{
 		bool result = true;
 
-		std::vector <CAnimatedGrabHandler*>::iterator it = m_handlers.begin();
-		std::vector <CAnimatedGrabHandler*>::iterator end = m_handlers.end();
-		for ( ; it != end; ++it)
-			result = (*it)->SetDrop(rParams) & result;
+		for (const auto& handler : m_handlers)
+			result = handler->SetDrop(rParams) & result;
 
 		return result;
 	}
@@ -992,37 +987,28 @@ bool CMultipleGrabHandler::StartDrop()
 {
 	bool result = true;
 
-	std::vector <CAnimatedGrabHandler*>::iterator it = m_handlers.begin();
-	std::vector <CAnimatedGrabHandler*>::iterator end = m_handlers.end();
-	for ( ; it != end; ++it)
-		result = (*it)->StartDrop() & result;
+	for (const auto& handler : m_handlers)
+		result = handler->StartDrop() & result;
 
 	return result;
 }
 
 void CMultipleGrabHandler::Update(float frameTime)
 {
-	std::vector <CAnimatedGrabHandler*>::iterator it = m_handlers.begin();
-	std::vector <CAnimatedGrabHandler*>::iterator end = m_handlers.end();
-	for ( ; it != end; ++it)
-		(*it)->Update (frameTime);
+	for (const auto& handler : m_handlers)
+		handler->Update (frameTime);
 }
 
 void CMultipleGrabHandler::Reset()
 {
-	std::for_each (m_handlers.begin(), m_handlers.end(), std::mem_fun (&CBaseGrabHandler::Reset));
-
-	std::vector <CAnimatedGrabHandler*>::iterator it = m_handlers.begin();
-	std::vector <CAnimatedGrabHandler*>::iterator end = m_handlers.end();
-	for ( ; it != end; ++it)
-		delete *it;
-
-	m_handlers.erase (m_handlers.begin (), m_handlers.end ());
+	for (const auto& handler : m_handlers)
+		handler->Reset();
+	m_handlers.clear();
 }
 
 void CMultipleGrabHandler::Serialize(TSerialize ser)
 {
-	int numHandlers;
+	int numHandlers = 0;
 	if (ser.IsWriting())
 		numHandlers = m_handlers.size();
 
@@ -1032,20 +1018,16 @@ void CMultipleGrabHandler::Serialize(TSerialize ser)
 	{
 		for (int i=0; i < numHandlers; ++i)
 		{
-			m_handlers.push_back (new CAnimatedGrabHandler (m_pActor));
+			m_handlers.push_back(std::make_unique<CAnimatedGrabHandler>(m_pActor));
 		}
 	}
 
-	std::vector <CAnimatedGrabHandler*>::iterator it = m_handlers.begin();
-	std::vector <CAnimatedGrabHandler*>::iterator end = m_handlers.end();
-	for ( ; it != end; ++it)
-		(*it)->Serialize (ser);
+	for (const auto& handler : m_handlers)
+		handler->Serialize (ser);
 }
 
 void CMultipleGrabHandler::ProcessIKLimbs(ICharacterInstance * pCharacter)
 {
-	std::vector <CAnimatedGrabHandler*>::iterator it = m_handlers.begin();
-	std::vector <CAnimatedGrabHandler*>::iterator end = m_handlers.end();
-	for ( ; it != end; ++it)
-		(*it)->ProcessIKLimbs (pCharacter);
+	for (const auto& handler : m_handlers)
+		handler->ProcessIKLimbs (pCharacter);
 }

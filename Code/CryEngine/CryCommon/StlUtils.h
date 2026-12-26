@@ -15,25 +15,11 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
+#include <unordered_map>
 #include <vector>
 
 #define USE_HASH_MAP
-
-#if (_MSC_VER >= 1400) && !defined(_STLP_BEGIN_NAMESPACE) // Visual Studio 2005 without STLPort
-#include <hash_map>
-#undef std__hash_map
-#define std__hash_map stdext::hash_map
-#elif defined(LINUX)
-#include "platform.h"
-#include <ext/hash_map>
-#define std__hash_map __gnu_cxx::hash_map
-#else
-#include <hash_map>
-#endif
-
-#ifndef std__hash_map
-#define std__hash_map std::hash_map
-#endif
 
 /*
 {
@@ -284,7 +270,7 @@ namespace stl
 	//! Case sensetive less key for any type convertable to const char*.
 	//////////////////////////////////////////////////////////////////////////
 	template <class Type>
-	struct less_strcmp : public std::binary_function<Type,Type,bool> 
+	struct less_strcmp
 	{
 		bool operator()( const Type &left,const Type &right ) const
 		{
@@ -295,7 +281,7 @@ namespace stl
 	//////////////////////////////////////////////////////////////////////////
 	//! Case insensetive less key for any type convertable to const char*.
 	template <class Type>
-	struct less_stricmp : public std::binary_function<Type,Type,bool> 
+	struct less_stricmp
 	{
 		bool operator()( const Type &left,const Type &right ) const
 		{
@@ -430,42 +416,12 @@ namespace stl
 		}
 	};
 
-	template <class CryHash>
-	struct HashMap_LessThan : public CryHash
-	{
-		template <class T>
-		ILINE bool operator()( const T& a, const T& b ) const
-		{
-			return this->LessThan(a,b);
-		}
-		template <class T>
-		ILINE size_t operator()( const T& a ) const
-		{
-			return CryHash::operator()(a);
-		}
-	};
-
-	// Support for both Microsoft and SGI kind of hash_map.
-	template <class Key,class Value,class HashFunc,class Alloc = std::allocator< std::pair<Key,Value> > >
-	class hash_map : 
-#ifdef _STLP_HASH_MAP // STL Port
-		public std__hash_map<Key,Value,HashFunc,HashMap_Equality<HashFunc>,Alloc>
-	{
-	public:
-		hash_map() {};
-		hash_map( int nHashTableSize ) : std__hash_map<Key,Value,HashFunc,HashMap_Equality<HashFunc>,Alloc>( nHashTableSize ) {}
-	};
-#else // _STLP_HASH_MAP
-		public std__hash_map<Key,Value,HashMap_LessThan<HashFunc>,Alloc>
-	{
-	public:
-		hash_map() {};
-		hash_map( int nHashTableSize ) : std__hash_map<Key,Value,HashMap_LessThan<HashFunc>,Alloc>() {}
-	};
-#endif // STL Port
-#else // USE_HASH_MAP
-		
-#endif //USE_HASH_MAP
+	// The legacy hash traits provide separate hash and equality operations.
+	template<class Key, class Value, class HashFunc,
+	         class Alloc = std::allocator<std::pair<const Key, Value>>>
+	using hash_map = std::unordered_map<Key, Value, HashFunc, HashMap_Equality<HashFunc>,
+		typename std::allocator_traits<Alloc>::template rebind_alloc<std::pair<const Key, Value>>>;
+#endif // USE_HASH_MAP
 }
 
 #endif

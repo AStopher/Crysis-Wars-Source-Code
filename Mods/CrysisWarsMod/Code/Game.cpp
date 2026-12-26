@@ -129,6 +129,7 @@ CGame::~CGame()
 	ReleaseActionMaps();
 	SAFE_DELETE(m_pFlashMenuObject);
 	SAFE_DELETE(m_pOptionsManager);
+	m_pLCD.reset();
 	SAFE_DELETE(m_pLaptopUtil);
 	SAFE_DELETE(m_pBulletTime);
 	SAFE_DELETE(m_pSoundMoods);
@@ -320,16 +321,16 @@ bool CGame::Init(IGameFramework *pFramework)
 	{
 #ifdef USE_G15_LCD
 		if(gEnv->pSystem->IsDedicated())
-			m_pLCD = new CNullLCD();
+			m_pLCD = std::make_unique<CNullLCD>();
 		else
-			m_pLCD = new CG15LCD();
+			m_pLCD = std::make_unique<CG15LCD>();
 #else
-		m_pLCD = new CNullLCD();
+		m_pLCD = std::make_unique<CNullLCD>();
 #endif
 
 		if (!m_pLCD->Init())
 		{
-			SAFE_DELETE(m_pLCD);
+			m_pLCD.reset();
 		}
 	}
 

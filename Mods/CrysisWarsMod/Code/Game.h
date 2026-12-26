@@ -18,6 +18,7 @@
 # pragma once
 #endif
 
+#include <memory>
 #include <IGame.h>
 #include <IGameFramework.h>
 #include <IGameObjectSystem.h>
@@ -283,7 +284,7 @@ protected:
 	CBulletTime						*m_pBulletTime;
 	CSoundMoods						*m_pSoundMoods;
 	CLaptopUtil						*m_pLaptopUtil;
-	ILCD									*m_pLCD;
+	std::unique_ptr<ILCD> m_pLCD;
 
 	typedef std::map<string, string, stl::less_stricmp<string> > TLevelMapMap;
 	TLevelMapMap m_mapNames;

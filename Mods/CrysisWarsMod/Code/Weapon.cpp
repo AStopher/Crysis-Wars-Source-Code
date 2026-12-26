@@ -1973,7 +1973,7 @@ bool CWeapon::SetAspectProfile( EEntityAspects aspect, uint8 profile )
 			m_fm->Activate(true);
 
 			if (IsServer() && GetOwnerId())
-				m_pGameplayRecorder->Event(GetOwner(), GameplayEvent(eGE_WeaponFireModeChanged, m_fm->GetName(), profile, (void *)GetEntityId()));
+				m_pGameplayRecorder->Event(GetOwner(), GameplayEvent(eGE_WeaponFireModeChanged, m_fm->GetName(), profile, GameplayEvent::EntityIdExtra(GetEntityId())));
 		}
 
 		return true;

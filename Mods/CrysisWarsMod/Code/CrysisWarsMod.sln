@@ -1,28 +1,16 @@
-﻿
-Microsoft Visual Studio Solution File, Format Version 9.00
-# Visual Studio 2005
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GameDll", "GameDll.vcproj", "{2EB52047-0A81-4343-B703-DF221CA5CC2A}"
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 17.0.31903.59
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GameDll", "GameDll.vcxproj", "{2EB52047-0A81-4343-B703-DF221CA5CC2A}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CryActionInterfaces", "..\..\..\Code\CryEngine\CryAction\CryActionInterfaces.vcproj", "{DE1EF37A-9AC4-42BE-B234-35CB9CEF157F}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CryActionInterfaces", "..\..\..\Code\CryEngine\CryAction\CryActionInterfaces.vcxproj", "{DE1EF37A-9AC4-42BE-B234-35CB9CEF157F}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CryCommon", "..\..\..\Code\CryEngine\CryCommon\CryCommon.vcproj", "{AEB958D4-45CA-478B-BA8E-D0E897CE974B}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CryCommon", "..\..\..\Code\CryEngine\CryCommon\CryCommon.vcxproj", "{AEB958D4-45CA-478B-BA8E-D0E897CE974B}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SDKTests", "..\..\..\Tests\SDKTests.vcxproj", "{D900B227-22DD-4691-80B3-788C7FC5A951}"
 EndProject
 Global
-	GlobalSection(SourceCodeControl) = preSolution
-		SccNumberOfProjects = 3
-		SccProjectUniqueName0 = GameDll.vcproj
-		SccProjectName0 = Perforce\u0020Project
-		SccLocalPath0 = .
-		SccProvider0 = MSSCCI:Perforce\u0020SCM
-		SccProjectUniqueName1 = ..\\..\\..\\Code\\CryEngine\\CryAction\\CryActionInterfaces.vcproj
-		SccProjectName1 = Perforce\u0020Project
-		SccLocalPath1 = ..\\..\\..\\Code\\CryEngine\\CryAction
-		SccProvider1 = MSSCCI:Perforce\u0020SCM
-		SccProjectUniqueName2 = ..\\..\\..\\Code\\CryEngine\\CryCommon\\CryCommon.vcproj
-		SccProjectName2 = Perforce\u0020Project
-		SccLocalPath2 = ..\\..\\..\\Code\\CryEngine\\CryCommon
-		SccProvider2 = MSSCCI:Perforce\u0020SCM
-	EndGlobalSection
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Win32 = Debug|Win32
 		Debug|x64 = Debug|x64
@@ -54,6 +42,14 @@ Global
 		{AEB958D4-45CA-478B-BA8E-D0E897CE974B}.Profile|Win32.Build.0 = Profile|Win32
 		{AEB958D4-45CA-478B-BA8E-D0E897CE974B}.Profile|x64.ActiveCfg = Profile|x64
 		{AEB958D4-45CA-478B-BA8E-D0E897CE974B}.Profile|x64.Build.0 = Profile|x64
+		{D900B227-22DD-4691-80B3-788C7FC5A951}.Debug|Win32.ActiveCfg = Debug|Win32
+		{D900B227-22DD-4691-80B3-788C7FC5A951}.Debug|Win32.Build.0 = Debug|Win32
+		{D900B227-22DD-4691-80B3-788C7FC5A951}.Debug|x64.ActiveCfg = Debug|x64
+		{D900B227-22DD-4691-80B3-788C7FC5A951}.Debug|x64.Build.0 = Debug|x64
+		{D900B227-22DD-4691-80B3-788C7FC5A951}.Profile|Win32.ActiveCfg = Profile|Win32
+		{D900B227-22DD-4691-80B3-788C7FC5A951}.Profile|Win32.Build.0 = Profile|Win32
+		{D900B227-22DD-4691-80B3-788C7FC5A951}.Profile|x64.ActiveCfg = Profile|x64
+		{D900B227-22DD-4691-80B3-788C7FC5A951}.Profile|x64.Build.0 = Profile|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

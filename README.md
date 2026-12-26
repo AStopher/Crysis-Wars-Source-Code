@@ -1,45 +1,42 @@
-# Crysis-Wars-Source-Code
-Original, unedited source-code for budding modders out there.
+# Crysis Wars C++20 mod SDK
 
-Originally created in order to aid those [attempting to fix the 'SwapEndian' error with C++11 and later versions](http://stackoverflow.com/questions/24580523/swapendian-doesnt-work-in-c11-what-changed) (link points to a question on Stack Overflow by me), but also because I keep losing the original source-code :-).
+This branch builds the Crysis Wars game module and exposes the CryAction and CryCommon headers for mod development. The [original SDK snapshot](https://github.com/AStopher/Crysis-Wars-Source-Code/tree/9cfe9fa887f6583b72f3bf1dc3c5609077e44fc6) remains available for comparison.
 
-Feel free to fork and create your own game mod :-).
+## Build in Visual Studio
 
-# Useful Stuff
+Install Visual Studio with **Desktop development with C++**, the x86 and x64 MSVC tools and a Windows 10 or 11 SDK. The solution selects v143 under Visual Studio 2022 and v145 under Visual Studio 2026.
 
-------
+1. Open [CrysisWarsMod.sln](Mods/CrysisWarsMod/Code/CrysisWarsMod.sln).
+2. Select **Profile** for a game build or **Debug** for development. Choose **Win32** for a 32-bit host or **x64** for a 64-bit host.
+3. Choose **Build Solution**. GameDll produces the mod DLL. CryCommon and CryActionInterfaces expose the SDK sources in Solution Explorer. SDKTests builds a standalone test program.
 
-# Uncap Server Slot Limit
+From a Visual Studio Developer PowerShell at the repository root, the equivalent x64 Profile build is
 
-From the [CryEngine Forums](http://www.cryengine.com/community/viewtopic.php?t=66401):
+```powershell
+$solution = 'Mods\CrysisWarsMod\Code\CrysisWarsMod.sln'
+MSBuild.exe $solution /m /p:Configuration=Profile /p:Platform=x64
+```
 
-    static void SvMaxPlayers(ICVar* cvar)
-    {
-       int value = cvar->GetIVal();
-       if (value < 2) 
-       {
-          value=2;
-          cvar->Set(value);
-          return;
-          }
-      }
-  
-  pConsole->GetCVar("sv_maxplayers")->SetOnChangeCallback(SvMaxPlayers);
-  
-Goes in GameCVars.cpp.
+| Configuration | Win32 output | x64 output |
+| --- | --- | --- |
+| Profile | `Mods/CrysisWarsMod/Bin32/CrysisWarsMod.dll` | `Mods/CrysisWarsMod/Bin64/CrysisWarsMod.dll` |
+| Debug | `Mods/CrysisWarsMod/Bin32/Debug/CrysisWarsMod.dll` | `Mods/CrysisWarsMod/Bin64/Debug/CrysisWarsMod.dll` |
 
----
+For an engine test, put the matching Profile DLL in the corresponding mod folder in your own game installation. Keep a backup of the old DLL. Use the matching Crysis Wars executable with `-mod CrysisWarsMod`. The retail engine, game data, scripts and MSVC runtime are external dependencies. Build outputs stay separate from installed games.
 
-Common Issues:
+## Verify a build
 
-# <hash_map> is deprecated and will be REMOVED. Please use <unordered_map>.
+Run the tests for the configuration and platform just built. These commands use the x64 Profile paths.
 
-Open `StlUtls.h` (Code\CryEngine\CryCommon\), and add another at line 21 with `#define _SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS`.
+```powershell
+.\BinTemp\x64\Profile\Tests\SDKTests.exe
+.\Tests\Test-GameDll.ps1 -Path .\Mods\CrysisWarsMod\Bin64\CrysisWarsMod.dll -Platform x64
+```
 
-# identifier "IParticleEmitter" is undefined
+The executable tests allocation, byte order, key comparisons, hash maps and gameplay event data without loading the game. The PowerShell check uses Visual Studio's DUMPBIN to read the PE architecture and exports. Add `-Reference <path-to-existing-dll>` to compare the two SDK entry points and their ordinals without executing either DLL.
 
-Comment-out lines 414 to 430 in `CryArray.h` (Code\CryEngine\CryCommon\).
+See [migration notes and runtime checks](Docs/Modernization.md) before deploying a rebuilt mod.
 
-# 'mem_fun' : is not a member of 'std'
+## Server slot configuration
 
-Include `<functional>` (`#include <functional>`) in `GrabHandler.h` (`Code\GrabHandler.h`).
+The [original README](https://github.com/AStopher/Crysis-Wars-Source-Code/blob/9cfe9fa887f6583b72f3bf1dc3c5609077e44fc6/README.md) describes a separate change to the server player limit.

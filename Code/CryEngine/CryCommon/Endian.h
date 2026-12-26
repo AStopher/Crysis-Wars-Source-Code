@@ -29,10 +29,14 @@ void SwapEndian(void* pData, size_t nCount, const CTypeInfo& Info, size_t nSizeC
 template<class T>
 inline void SwapEndian(T* t, size_t nCount)
 {
-	SwapEndian(t, nCount, TypeInfo((T*)0), sizeof(T));
+	// Single bytes have no byte order and need no engine type information.
+	if constexpr (sizeof(T) > 1)
+	{
+		SwapEndian(t, nCount, TypeInfo(static_cast<T*>(nullptr)), sizeof(T));
 #if !defined(NEED_ENDIAN_SWAP)
-	SwapEndian(t, nCount, TypeInfo((T*)0), sizeof(T));
+		SwapEndian(t, nCount, TypeInfo(static_cast<T*>(nullptr)), sizeof(T));
 #endif
+	}
 }
 
 #else	// NEED_ENDIAN_SWAP || _DEBUG

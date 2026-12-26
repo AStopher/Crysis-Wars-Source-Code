@@ -14,6 +14,8 @@
 #ifndef __PLAYER_H__
 #define __PLAYER_H__
 
+#include <memory>
+
 #if _MSC_VER > 1000
 # pragma once
 #endif
@@ -783,7 +785,7 @@ protected:
 	SPlayerStats		m_stats;
 	SPlayerParams		m_params;
 	
-	std::auto_ptr<IPlayerInput> m_pPlayerInput;
+	std::unique_ptr<IPlayerInput> m_pPlayerInput;
 
 	// for foot/leg ik
 	Vec3 m_feetWpos[2];

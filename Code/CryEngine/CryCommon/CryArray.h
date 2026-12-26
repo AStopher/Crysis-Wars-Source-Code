@@ -3,6 +3,10 @@
 #pragma once
 
 #include <algorithm>
+#include <bit>
+#include <climits>
+#include <memory>
+#include <new>
 #include "CryPodArray.h"
 
 //---------------------------------------------------------------------------
@@ -152,18 +156,26 @@ struct DynArray
 
 	void resize(size_type nCount)
 	{
-		int nOld = size();
-		destroy(begin()+nCount, end());
+		if (nCount < 0)
+			throw std::bad_array_new_length();
+		const auto nOld = size();
+		if (nCount < nOld)
+			destroy(begin()+nCount, end());
 		resize_raw(nCount);
-		init(begin()+nOld, end());
+		if (nCount > nOld)
+			init(begin()+nOld, end());
 	}
 
 	void resize(size_type nCount, const T& value)
 	{
-		int nOld = size();
-		destroy(begin()+nCount, end());
+		if (nCount < 0)
+			throw std::bad_array_new_length();
+		const auto nOld = size();
+		if (nCount < nOld)
+			destroy(begin()+nCount, end());
 		resize_raw(nCount);
-		init(begin()+nOld, end(), value);
+		if (nCount > nOld)
+			init(begin()+nOld, end(), value);
 	}
 
 	void reserve(size_type nCount)
@@ -185,12 +197,12 @@ struct DynArray
 
 	inline iterator push_back()									
 	{ 
-		resize_raw(size()+1);
+		grow_one();
 		return new(end()-1) T;
 	}
 	inline iterator push_back(T const& val)
 	{ 
-		resize_raw(size()+1);
+		grow_one();
 		return new(end()-1) T(val);
 	}
 	inline void pop_back()
@@ -292,6 +304,13 @@ protected:
 		return capacity() ? header() : 0;
 	}
 
+	void grow_one()
+	{
+		if (size() == INT_MAX)
+			throw std::bad_array_new_length();
+		resize_raw(size() + 1);
+	}
+
 	void resize_raw(size_type nCount)
 	{
 		// Set new size, and automatically determine allocation count.
@@ -301,11 +320,8 @@ protected:
 		else if (nCount > capacity())
 		{
 			// Grow if needed, to next power-of-two.
-			size_type nCap = 4;
-			nCap = 4;
-			while (nCap < nCount)
-				nCap <<= 1;
-			resize_raw(nCount, nCap);
+			const auto capacityHint = std::bit_ceil(static_cast<unsigned>((std::max)(4, nCount)));
+			resize_raw(nCount, capacityHint > INT_MAX ? nCount : static_cast<size_type>(capacityHint));
 		}
 		else
 		{
@@ -326,8 +342,12 @@ protected:
 			}
 			else
 			{
-				size_t nSize = sizeof(Header) + nAlloc * sizeof(T);
+				if (static_cast<size_t>(nAlloc) > (SIZE_MAX - sizeof(Header)) / sizeof(T))
+					throw std::bad_array_new_length();
+				const size_t nSize = sizeof(Header) + nAlloc * sizeof(T);
 				void* newMem = A::Alloc(mem(), get_alloc_size(), nSize);
+				if (!newMem)
+					throw std::bad_alloc();
 				Header* head = (Header*)newMem;
 				head->nCapacity = nAlloc;
 				m_aElems = (T*)(head+1);
@@ -342,7 +362,7 @@ protected:
 		int pos = at-begin();
 
 		// Realloc, then move elements.
-		resize_raw(size()+1);
+		grow_one();
 		move(begin()+pos+1, end(), begin()+pos);
 		return begin()+pos;
 	}
@@ -400,36 +420,44 @@ protected:
   friend struct FModuleAlloc16;
 };
 
-// 16 byte alligned allocator
+// The element data follows a DynArray header. Preserve the original
+// allocation pointer and padding before that header for cross-module frees.
 struct FModuleAlloc16
 {
-  static void* Alloc( void* oldptr, size_t oldsize, size_t newsize )
-  {
-    unsigned char *bActualPtr = (unsigned char *)oldptr;
-    if (bActualPtr)
-    {
-      bActualPtr -= sizeof(DynArray<char>::Header);
-      bActualPtr = ((unsigned char **)bActualPtr)[-1];
-    }
-    if (newsize)
-    {
-      unsigned char *pData = (unsigned char *)ModuleAlloc( NULL, newsize+16+sizeof(char *)+sizeof(DynArray<char>::Header) );
-      unsigned char *bPtrRes = (unsigned char *)((int)(pData+16+sizeof(char *)) & ~0xf);
-      ((unsigned char**)bPtrRes)[-1] = pData;
-      if (oldptr)
-      {
-        memcpy(&bPtrRes[sizeof(DynArray<char>::Header)], oldptr, oldsize);
-        ModuleAlloc( bActualPtr, 0 );
-      }
-      return &bPtrRes[sizeof(DynArray<char>::Header)];
-    }
-    else
-    if (oldptr)
-    {
-      return ModuleAlloc( bActualPtr, newsize );
-    }
-    return NULL;
-  }
+	static void* Alloc(void* oldptr, size_t oldsize, size_t newsize)
+	{
+		using Header = DynArray<char>::Header;
+		static_assert(2 * sizeof(Header) == 16);
+
+		void* original = nullptr;
+		if (oldptr)
+		{
+			auto* aligned = static_cast<unsigned char*>(oldptr) - sizeof(Header);
+			original = reinterpret_cast<void**>(aligned)[-1];
+		}
+		if (!newsize)
+			return ModuleAlloc(original, 0);
+
+		constexpr size_t overhead = sizeof(void*) + 15 + sizeof(Header);
+		if (newsize > SIZE_MAX - overhead)
+			throw std::bad_alloc();
+		auto* allocation = static_cast<unsigned char*>(ModuleAlloc(nullptr, newsize + overhead));
+		if (!allocation)
+			throw std::bad_alloc();
+
+		void* aligned = allocation + sizeof(void*);
+		size_t space = newsize + overhead - sizeof(void*);
+		// overhead reserves enough slack for any starting address.
+		std::align(16, newsize + sizeof(Header), aligned, space);
+		static_cast<void**>(aligned)[-1] = allocation;
+		auto* header = static_cast<unsigned char*>(aligned) + sizeof(Header);
+		if (oldptr)
+		{
+			memcpy(header, oldptr, (std::min)(oldsize, newsize));
+			ModuleAlloc(original, 0);
+		}
+		return header;
+	}
 };
 
 

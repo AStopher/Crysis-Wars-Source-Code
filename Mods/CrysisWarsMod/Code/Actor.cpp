@@ -2362,7 +2362,7 @@ int CActor::GetBoneID(int ID,int slot) const
 			return -1;
 
 		//TODO:this could be done much better
-		char* pBoneStr;
+		const char* pBoneStr = "";
 		switch(ID)
 		{
 		case BONE_BIP01:	pBoneStr = "Bip01"; break;
@@ -2964,7 +2964,7 @@ bool CActor::PickUpItem(EntityId itemId, bool sound, bool ignoreOffhand)
 			}
 		}
 
-		m_pGameplayRecorder->Event(GetEntity(), GameplayEvent(eGE_ItemPickedUp, 0, 0, (void *)pItem->GetEntityId()));
+		m_pGameplayRecorder->Event(GetEntity(), GameplayEvent(eGE_ItemPickedUp, 0, 0, GameplayEvent::EntityIdExtra(pItem->GetEntityId())));
 	}
 	else
 		GetGameObject()->InvokeRMI(SvRequestPickUpItem(), ItemIdParam(itemId), eRMI_ToServer);
@@ -3006,7 +3006,7 @@ bool CActor::DropItem(EntityId itemId, float impulseScale, bool selectNext, bool
 			pItem->Drop(impulseScale, selectNext, bydeath);
 
 			if (!bydeath)
-				m_pGameplayRecorder->Event(GetEntity(), GameplayEvent(eGE_ItemDropped, 0, 0, (void *)itemId));
+				m_pGameplayRecorder->Event(GetEntity(), GameplayEvent(eGE_ItemDropped, 0, 0, GameplayEvent::EntityIdExtra(itemId)));
 		}
 		else
 			GetGameObject()->InvokeRMI(SvRequestDropItem(), DropItemParams(itemId, impulseScale, selectNext, bydeath), eRMI_ToServer);
@@ -3033,7 +3033,7 @@ void CActor::DropAttachedItems()
 			if(pItemBack)
 			{
 				pItemBack->Drop(1.0f,false,true);
-				m_pGameplayRecorder->Event(GetEntity(), GameplayEvent(eGE_ItemDropped, 0, 0, (void *)pItemBack->GetEntityId()));	
+				m_pGameplayRecorder->Event(GetEntity(), GameplayEvent(eGE_ItemDropped, 0, 0, GameplayEvent::EntityIdExtra(pItemBack->GetEntityId())));
 			}
 
 			it++;

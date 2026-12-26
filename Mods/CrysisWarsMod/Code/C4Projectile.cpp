@@ -212,7 +212,7 @@ void CC4Projectile::Stick(EventPhysCollision *pCollision)
 
 			Matrix34 mat = pTargetEntity->GetWorldTM();
 			mat.Invert();
-			Matrix33 rotMat = Matrix33::CreateOrientation(mat.TransformVector(-pCollision->n),GetEntity()->GetWorldTM().TransformVector(Vec3(0,0,1)),g_PI);
+			Matrix33 rotMat = Matrix33::CreateOrientation(mat.TransformVector(-pCollision->n),GetEntity()->GetWorldTM().TransformVector(Vec3(0,0,1)),gf_PI);
 			m_localChildPos = mat.TransformPoint(pCollision->pt);
 			m_localChildRot = Quat(rotMat);
 
@@ -237,7 +237,7 @@ void CC4Projectile::StickToStaticObject(EventPhysCollision *pCollision, IPhysica
 	//Calculate new position and orientation 
 	Matrix34 mat;
 	Vec3 pos = pCollision->pt+(pCollision->n*0.05f);
-	mat.SetRotation33(Matrix33::CreateOrientation(-pCollision->n,GetEntity()->GetWorldTM().TransformVector(Vec3(0,0,1)),g_PI));
+	mat.SetRotation33(Matrix33::CreateOrientation(-pCollision->n,GetEntity()->GetWorldTM().TransformVector(Vec3(0,0,1)),gf_PI));
 	Vec3 newUpDir = mat.TransformVector(Vec3(0,0,1));
 	pos += (newUpDir*-0.1f);
 	mat.SetTranslation(pos+(newUpDir*-0.1f));

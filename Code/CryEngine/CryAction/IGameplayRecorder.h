@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <cstdint>
+#include <TimeValue.h>
+
 typedef enum
 {
 	eGE_DiscreetSample = 0,
@@ -56,9 +59,21 @@ typedef enum
 
 struct GameplayEvent
 {
-	GameplayEvent(): event(0), description(0), value(0) {};
+	GameplayEvent(): event(0), description(nullptr), value(0), extra(nullptr) {}
 	GameplayEvent(uint8 evt, const char *desc=0, float val=0.0f, void *xtra=0)
 		: event(evt), description(desc), value(val), extra(xtra) {};
+
+	// Some events carry an unsigned entity ID in the pointer-sized extra slot.
+	// Others carry a real pointer. Keep the engine layout and distinguish the two.
+	static void* EntityIdExtra(uint32 id)
+	{
+		return reinterpret_cast<void*>(static_cast<std::uintptr_t>(id));
+	}
+
+	uint32 GetExtraEntityId() const
+	{
+		return static_cast<uint32>(reinterpret_cast<std::uintptr_t>(extra));
+	}
 
 	uint8				event;
 	const char *description;

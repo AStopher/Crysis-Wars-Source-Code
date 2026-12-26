@@ -23,7 +23,7 @@ extern "C"
 	{
 		ModuleInitISystem(pGameFramework->GetISystem());
 
-		static char pGameBuffer[sizeof(CGame)];
-		return new ((void*)pGameBuffer) CGame();
+		alignas(CGame) static char pGameBuffer[sizeof(CGame)];
+		return new (pGameBuffer) CGame();
 	}
 }

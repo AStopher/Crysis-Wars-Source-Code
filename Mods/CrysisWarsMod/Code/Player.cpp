@@ -949,14 +949,14 @@ void CPlayer::Update(SEntityUpdateContext& ctx, int updateSlot)
 			if (client) //|| ((demoMode == 2) && this == gEnv->pGame->GetIGameFramework()->GetIActorSystem()->GetOriginalDemoSpectator()))
 			{
 				if ( GetISystem()->IsDedicated() )
-					m_pPlayerInput.reset( new CDedicatedInput(this) );
+					m_pPlayerInput = std::make_unique<CDedicatedInput>(this);
 				else
-					m_pPlayerInput.reset( new CPlayerInput(this) );
+					m_pPlayerInput = std::make_unique<CPlayerInput>(this);
 			}
 			else
-				m_pPlayerInput.reset( new CNetPlayerInput(this) );
+				m_pPlayerInput = std::make_unique<CNetPlayerInput>(this);
 		} else if (IsDemoPlayback())
-			m_pPlayerInput.reset( new CNetPlayerInput(this) );
+			m_pPlayerInput = std::make_unique<CNetPlayerInput>(this);
 
 		if (m_pPlayerInput.get())
 			GetGameObject()->EnablePostUpdates(this);
@@ -2984,9 +2984,9 @@ void CPlayer::UpdateStats(float frameTime)
 
 			if (g_pGameCVars->pl_debugFallDamage != 0)
 			{
-				char* side = gEnv->bServer ? "Server" : "Client";
+				const char* side = gEnv->bServer ? "Server" : "Client";
 
-				char* color = "";
+				const char* color = "";
 				if (velFraction < 0.33f)
 					color = "$6"; // Yellow
 				else if (velFraction < 0.66f)
@@ -3003,8 +3003,8 @@ void CPlayer::UpdateStats(float frameTime)
 		{
 			if (m_stats.downwardsImpactVelocity > 0.5f)
 			{
-				char* side = gEnv->bServer ? "Server" : "Client";
-				char* color = "$3"; // Green
+				const char* side = gEnv->bServer ? "Server" : "Client";
+				const char* color = "$3"; // Green
 				CryLogAlways("%s[%s][%s] ImpactVelo=%3.2f, FallSpeed=%3.2f, FallDamage: NONE", 
 					color, side, GetEntity()->GetName(), m_stats.downwardsImpactVelocity, m_stats.fallSpeed);
 			}
@@ -3034,7 +3034,7 @@ void CPlayer::UpdateStats(float frameTime)
 	if (g_pGameCVars->pl_debugFallDamage == 2)
 	{
 		Vec3 pos = GetEntity()->GetWorldPos();
-		char* side = gEnv->bServer ? "Sv" : "Cl";
+		const char* side = gEnv->bServer ? "Sv" : "Cl";
 		CryLogAlways("[%s] liv.vel=%0.1f,%0.1f,%3.2f liv.velU=%0.1f,%0.1f,%3.2f impactVel=%3.2f posZ=%3.2f (liv.velReq=%0.1f,%0.1f,%3.2f) (fallspeed=%3.2f) gt=%3.3f, pt=%3.3f", 
 								side, 
 								livStat.vel.x, livStat.vel.y, livStat.vel.z, 
@@ -4246,11 +4246,11 @@ void CPlayer::FullSerialize( TSerialize ser )
 	if(hasInput)
 	{
 		if(ser.IsReading() && !(m_pPlayerInput.get()))
-			m_pPlayerInput.reset( new CPlayerInput(this) );
+			m_pPlayerInput = std::make_unique<CPlayerInput>(this);
 		((CPlayerInput*)m_pPlayerInput.get())->SerializeSaveGame(ser);
 	}
 	else if(hadInput && ser.IsReading())
-		m_pPlayerInput.reset(NULL);
+		m_pPlayerInput.reset();
 
 	ser.Value("mountedWeapon", m_stats.mountedWeaponID);
 	if(m_stats.mountedWeaponID && this == g_pGame->GetIGameFramework()->GetClientActor()) //re-mounting is done in the item
@@ -5661,7 +5661,7 @@ void CPlayer::GrabOnLadder(ELadderActionType reason)
 					GetEntity()->SetWorldTM(entryPos);
 
 					//Player orientation
-					GetEntity()->SetRotation(Quat(Matrix33::CreateOrientation(-m_stats.ladderOrientation,m_stats.ladderUpDir,g_PI)));
+					GetEntity()->SetRotation(Quat(Matrix33::CreateOrientation(-m_stats.ladderOrientation,m_stats.ladderUpDir,gf_PI)));
 					m_stats.playerRotation = GetEntity()->GetRotation();
 
 				}
@@ -5673,7 +5673,7 @@ void CPlayer::GrabOnLadder(ELadderActionType reason)
 					GetEntity()->SetWorldTM(entryPos);
 
 					//Player orientation
-					GetEntity()->SetRotation(Quat(Matrix33::CreateOrientation(-m_stats.ladderOrientation,m_stats.ladderUpDir,g_PI)));
+					GetEntity()->SetRotation(Quat(Matrix33::CreateOrientation(-m_stats.ladderOrientation,m_stats.ladderUpDir,gf_PI)));
 					m_stats.playerRotation = GetEntity()->GetRotation();
 
 				}

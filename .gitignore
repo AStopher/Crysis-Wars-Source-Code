@@ -11,6 +11,9 @@
 *.userprefs
 
 # Build results
+/BinTemp/
+/Mods/*/Bin32/
+/Mods/*/Bin64/
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/

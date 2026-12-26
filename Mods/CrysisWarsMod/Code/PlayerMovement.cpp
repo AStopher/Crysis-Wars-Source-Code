@@ -1688,7 +1688,7 @@ void CPlayerMovement::AdjustPlayerPositionOnLadder(CPlayer &player)
 	{
 		//In some cases the rotation is not correct, force it if neccessary
 		if(!pEntity->GetRotation().IsEquivalent(m_stats.playerRotation))
-			pEntity->SetRotation(Quat(Matrix33::CreateOrientation(-m_stats.ladderOrientation,m_stats.ladderUpDir,g_PI)));
+			pEntity->SetRotation(Quat(Matrix33::CreateOrientation(-m_stats.ladderOrientation,m_stats.ladderUpDir,gf_PI)));
 
 		Vec3 projected = ProjectPointToLine(pEntity->GetWorldPos(),m_stats.ladderBottom,m_stats.ladderTop - Vec3(0,0,LADDER_TOP_DISTANCE));
 		//Same problem with the position

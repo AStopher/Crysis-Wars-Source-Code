@@ -18,6 +18,7 @@
 # pragma once
 #endif
 
+#include <memory>
 #include <vector>
 
 /**
@@ -404,7 +405,7 @@ class CMultipleGrabHandler : public CBaseGrabHandler
 {
 public:
 	CMultipleGrabHandler (CActor *pActor) : CBaseGrabHandler(pActor){}
-	virtual ~CMultipleGrabHandler(){}
+	~CMultipleGrabHandler() override = default;
 
 	virtual bool SetGrab(SmartScriptTable &rParams);
 	virtual bool StartGrab();
@@ -418,7 +419,7 @@ public:
 
 	virtual void Serialize(TSerialize ser);
 private:
-	std::vector <CAnimatedGrabHandler*> m_handlers;
+	std::vector<std::unique_ptr<CAnimatedGrabHandler>> m_handlers;
 };
 
 
