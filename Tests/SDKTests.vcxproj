@@ -56,6 +56,9 @@
     <ClCompile Include="..\Mods\CrysisWarsMod\Code\HttpsMap.cpp" />
     <ClCompile Include="..\Mods\CrysisWarsMod\Code\MapArchive.cpp" />
     <None Include="Test-GameDll.ps1" />
+    <None Include="Get-GameInventory.ps1" />
+    <None Include="GameCopyTests.ps1" />
+    <None Include="New-GameTestCopy.ps1" />
     <None Include="LevelSetupTests.lua" />
     <None Include="Test-ServerMap.ps1" />
     <None Include="Test-MapTls.ps1" />

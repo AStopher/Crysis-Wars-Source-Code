@@ -24,6 +24,8 @@ MSBuild.exe $solution /m /p:Configuration=Profile /p:Platform=x64
 
 For an engine test, put the matching Profile DLL in the corresponding mod folder in your own game installation. Keep a backup of the old DLL. Use the matching Crysis Wars executable with `-mod CrysisWarsMod`. The retail engine, game data, scripts and MSVC runtime are external dependencies. Build outputs stay separate from installed games.
 
+See [Windows launch checks and test copies](Docs/InstalledGame.md) to inspect your installed binaries, review dependencies and stage a smaller multiplayer copy.
+
 ## Verify a build
 
 Run the tests for the configuration and platform just built. These commands use the x64 Profile paths.
