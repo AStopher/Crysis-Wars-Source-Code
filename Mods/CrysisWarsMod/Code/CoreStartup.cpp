@@ -4,6 +4,7 @@
 #include <IGameFramework.h>
 #include <IGameStartup.h>
 #include <IHardwareMouse.h>
+#include <atomic>
 #include <cwchar>
 #include <cstdio>
 #include <iterator>
@@ -17,11 +18,15 @@ namespace
 	// host has not supplied one. Registration must precede framework Init.
 	constexpr char WindowClass[] = "CryENGINE";
 	ISystem* windowSystem = nullptr;
+	std::atomic_bool windowCloseRequested{false};
 
 	LRESULT CALLBACK GameWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 	{
 		if (message == WM_CLOSE)
 		{
+			// The framework can pump WM_CLOSE during Init or an update and
+			// consume WM_QUIT before Run gets to the next message loop.
+			windowCloseRequested = true;
 			PostQuitMessage(0);
 			return 0;
 		}
@@ -85,7 +90,10 @@ namespace
 	public:
 		IGameRef Init(SSystemInitParams& params) override
 		{
-			if (m_action || !RegisterWindow(params))
+			if (m_action)
+				return {};
+			windowCloseRequested = false;
+			if (!RegisterWindow(params))
 				return {};
 			m_action = OpenFramework();
 			if (!m_action)
@@ -138,7 +146,7 @@ namespace
 		{
 			if (!*m_session.Slot())
 				return 1;
-			if (level && *level)
+			if (level && *level && !windowCloseRequested)
 			{
 				if (!cry::startup::IsLevelName(level))
 					return 1;
@@ -151,17 +159,21 @@ namespace
 			while (!gEnv->pSystem->IsQuitting())
 			{
 				MSG message;
-				while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+				while (!windowCloseRequested && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
 				{
 					if (message.message == WM_QUIT)
 					{
-						// Use the same shutdown path as the game menu.
-						if (!gEnv->pSystem->IsQuitting())
-							gEnv->pSystem->Quit();
-						return 0;
+						windowCloseRequested = true;
+						break;
 					}
 					TranslateMessage(&message);
 					DispatchMessageW(&message);
+				}
+				if (windowCloseRequested)
+				{
+					if (!gEnv->pSystem->IsQuitting())
+						gEnv->pSystem->Quit();
+					return 0;
 				}
 				if (!Update(dedicated || GetFocus() != nullptr, 0))
 					break;
