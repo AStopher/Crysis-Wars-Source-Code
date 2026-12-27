@@ -24,6 +24,9 @@ try {
     foreach ($arch in 'Bin32','Bin64') {
         Write-Fixture "$arch\CryGame.dll" 'test'
         Write-Fixture "$arch\CryGame.dll.patch1" 'old'
+        Write-Fixture "$arch\WarsLauncher.exe" 'launcher'
+        Write-Fixture "$arch\WarsLauncherCompact.exe" 'compact'
+        Write-Fixture "$arch\WarsLauncherBackup.exe" 'old'
         Write-Fixture "$arch\Editor.exe" 'tool'
     }
     Write-Fixture 'Game\Levels\Multiplayer\PS\Example\level.pak' 'abc'
@@ -37,22 +40,24 @@ try {
     Write-Fixture 'PB\example.dll' 'keep'
     Write-Fixture 'system.cfg' 'local'
     Write-Fixture 'Mods\Example\other.dll' 'skip'
-    $settings = @{Root = $source; Destination = $target; Platform = 'x64'; Language = 'English'}
+    $settings = @{Root = $source; Destination = $target; Language = 'English'}
     Assert-Rejected { & $copy -Root $source -Destination (Join-Path $source 'nested') }
     Assert-Rejected { & $copy -Root $source -Destination $target -Language 'Missing' }
+    Assert-Rejected { & $copy @settings -Platform Win32 -PlanOnly }
+    Assert-Rejected { & $copy @settings -Platform Both -PlanOnly }
     $plan = & $copy @settings -PlanOnly
     if ($plan.Copied -or (Test-Path -LiteralPath $target)) { throw 'The preview wrote files.' }
     $result = & $copy @settings
-    if (!$result.Copied -or $plan.Bytes -ne $result.Bytes -or $result.Files -ne 8) { throw 'Unexpected file selection.' }
+    if (!$result.Copied -or $plan.Bytes -ne $result.Bytes -or $result.Files -ne 10) { throw 'Unexpected file selection.' }
     Assert-Rejected { & $copy @settings }
     if ([IO.File]::ReadAllText((Join-Path $source 'Game\Localized\Default.lng')) -ne 'original' -or
         [IO.File]::ReadAllText((Join-Path $target 'Game\Localized\Default.lng')) -ne 'Language = "English"') {
         throw 'Language selection changed the source or did not update the copy.'
     }
-    foreach ($file in 'Bin64\CryGame.dll','Game\Levels\Multiplayer\PS\Example\level.pak','Game\Localized\English1.pak','Game\Scripts.pak','PB\example.dll') {
+    foreach ($file in 'Bin64\WarsLauncher.exe','Bin64\WarsLauncherCompact.exe','Bin64\CryGame.dll','Game\Levels\Multiplayer\PS\Example\level.pak','Game\Localized\English1.pak','Game\Scripts.pak','PB\example.dll') {
         if (!(Test-Path -LiteralPath (Join-Path $target $file) -PathType Leaf)) { throw "Missing $file." }
     }
-    foreach ($file in 'Bin32','Bin64\Editor.exe','Game\Levels\Other','Bin64\CryGame.dll.patch1','Game\Localized\Other.pak','Mods','system.cfg') {
+    foreach ($file in 'Bin32','Bin64\WarsLauncherBackup.exe','Bin64\Editor.exe','Game\Levels\Other','Bin64\CryGame.dll.patch1','Game\Localized\Other.pak','Mods','system.cfg') {
         if (Test-Path -LiteralPath (Join-Path $target $file)) { throw "Unexpected $file." }
     }
     $project = 'Game\Levels\Multiplayer\PS\Example\example.CRY'

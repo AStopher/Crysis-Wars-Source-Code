@@ -592,9 +592,6 @@
     <ClInclude Include="VertexFormats.h">
       <Filter>Common_h</Filter>
     </ClInclude>
-    <ClInclude Include="Win32specific.h">
-      <Filter>Platform_h</Filter>
-    </ClInclude>
     <ClInclude Include="Win64specific.h">
       <Filter>Platform_h</Filter>
     </ClInclude>

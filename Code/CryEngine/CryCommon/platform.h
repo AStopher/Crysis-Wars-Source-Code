@@ -151,8 +151,8 @@
 #include "MSVCspecific.h"
 #endif
 
-#if defined(WIN32) && !defined(WIN64)
-#include "Win32specific.h"
+#if defined(_WIN32) && (!defined(_WIN64) || !defined(_M_X64) || defined(_M_ARM64EC))
+#error Crysis Wars supports Windows x64 only.
 #endif
 
 #if defined(WIN64)

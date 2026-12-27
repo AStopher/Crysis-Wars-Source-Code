@@ -1341,9 +1341,6 @@
     <None Include="Server\LevelSetup.lua">
       <Filter>GameRules</Filter>
     </None>
-    <None Include="BaseGame.Win32.def">
-      <Filter>Game Files</Filter>
-    </None>
     <None Include="BaseGame.x64.def">
       <Filter>Game Files</Filter>
     </None>

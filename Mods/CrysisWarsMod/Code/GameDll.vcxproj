@@ -1,17 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
-    <ProjectConfiguration Include="Debug|Win32">
-      <Configuration>Debug</Configuration>
-      <Platform>Win32</Platform>
-    </ProjectConfiguration>
     <ProjectConfiguration Include="Debug|x64">
       <Configuration>Debug</Configuration>
       <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="Profile|Win32">
-      <Configuration>Profile</Configuration>
-      <Platform>Win32</Platform>
     </ProjectConfiguration>
     <ProjectConfiguration Include="Profile|x64">
       <Configuration>Profile</Configuration>
@@ -47,7 +39,6 @@
     <TargetName Condition="'$(BaseGame)' == 'true'">CryGame</TargetName>
     <ModCode Condition="'$(ServerModProps)' == ''">$(ProjectDir)</ModCode>
     <ModCode Condition="'$(ServerModProps)' != ''">$(ServerModCode)</ModCode>
-    <OutDir Condition="'$(Platform)' == 'Win32'">$(ModCode)..\Bin32\</OutDir>
     <OutDir Condition="'$(Platform)' == 'x64'">$(ModCode)..\Bin64\</OutDir>
     <OutDir Condition="'$(Configuration)' == 'Debug'">$(OutDir)Debug\</OutDir>
     <OutDir Condition="'$(BaseGame)' == 'true'">$(ProjectDir)..\..\..\BinTemp\$(Platform)\$(Configuration)\BaseGame\</OutDir>
@@ -74,7 +65,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <AdditionalDependencies>winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <ModuleDefinitionFile Condition="'$(BaseGame)' == 'true'">$(ProjectDir)BaseGame.$(Platform).def</ModuleDefinitionFile>
+      <ModuleDefinitionFile Condition="'$(BaseGame)' == 'true'">$(ProjectDir)BaseGame.x64.def</ModuleDefinitionFile>
       <ModuleDefinitionFile Condition="'$(ServerModProps)' != '' and '$(LegacyServerOrdinals)' == 'true'">$(ProjectDir)LegacyServer.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
@@ -534,7 +525,6 @@
   <ItemGroup>
     <None Include="GameActions.actions" />
     <None Include="LegacyServer.def" />
-    <None Include="BaseGame.Win32.def" />
     <None Include="BaseGame.x64.def" />
     <None Include="Server\LevelSetup.lua" />
   </ItemGroup>

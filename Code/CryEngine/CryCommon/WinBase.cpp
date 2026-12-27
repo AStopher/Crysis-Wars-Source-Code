@@ -732,17 +732,11 @@ inline void WrappedF_InitCWD()
 	}
 	fopenwrapper_basedir[fopenwrapper_basedir_maxsize - 1] = 0;
 
-	// Move up to parent of BinXX directory.
+	// Move up to the parent of Bin64.
 	char *ptr = strrchr(fopenwrapper_basedir, '/');
 	if (ptr != NULL)
 	{
-		bool upOneDir = false;
-		if (strcasecmp(ptr, "/Bin32") == 0)
-			upOneDir = true;
-		else if (strcasecmp(ptr, "/Bin64") == 0)
-			upOneDir = true;
-			
-		if (upOneDir)
+		if (strcasecmp(ptr, "/Bin64") == 0)
 		{
 			*ptr = '\0';
 			chdir(fopenwrapper_basedir);

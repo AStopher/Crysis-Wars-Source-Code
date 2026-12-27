@@ -14,7 +14,7 @@ MSBuild.exe $solution /m /p:Platform=x64 /p:Configuration=Profile "/p:ServerModP
 .\Tests\Test-GameDll.ps1 -Path .\Mods\ExampleSSM\Bin64\ExampleSSM.dll -Platform x64
 ```
 
-For a 32-bit server select `Win32` and use `Bin32`. Debug outputs use an additional `Debug` directory. For an isolated runtime test, install the Profile DLL and the mod's own assets under the corresponding mod folder, start the matching dedicated server with `-mod ExampleSSM`, and check its log through a full connect, map change and disconnect.
+Use an x64 server, an x64 GameDll and x64 dependencies. Rebuild any older 32-bit mod from source. The callback adapter works at source level. Debug outputs use an additional `Debug` directory. For an isolated runtime test, install the Profile DLL and the mod's own assets under the corresponding mod folder, start the matching dedicated server with `-mod ExampleSSM`, and check its log through a full connect, map change and disconnect.
 
 To select a mod in the IDE, create `Mods/CrysisWarsMod/Code/ServerMod.local.props` with the following contents and reload the project.
 

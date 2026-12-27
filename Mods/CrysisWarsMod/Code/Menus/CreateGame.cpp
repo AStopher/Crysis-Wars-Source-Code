@@ -21,6 +21,8 @@ History:
 #include "IGameFramework.h"
 #include "ILevelSystem.h"
 #include "IPlayerProfiles.h"
+#include <cwchar>
+#include <Windows.h>
 
 enum ECreateGameOptions
 {
@@ -735,7 +737,15 @@ void CMultiPlayerMenu::SCreateGame::StartDedicated(const char* params)
 {
   if(gEnv->pGame->GetIGameFramework()->SaveServerConfig("%USER%/config/server.cfg"))
 	{
-		string cmd = "Bin32/CrysisWarsDedicatedServer.exe";
+		// Use the same host when starting a dedicated game from the SDK launcher.
+		wchar_t path[MAX_PATH]{};
+		const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+		const auto* file = length && length < MAX_PATH ? std::wcsrchr(path, L'\\') : nullptr;
+		string cmd = "Bin64/CrysisWarsDedicatedServer.exe";
+		if (file && _wcsicmp(file + 1, L"WarsLauncher.exe") == 0)
+			cmd = "Bin64/WarsLauncher.exe -dedicated";
+		else if (file && _wcsicmp(file + 1, L"WarsLauncherCompact.exe") == 0)
+			cmd = "Bin64/WarsLauncherCompact.exe -dedicated";
 		if(gEnv->pSystem->IsDevMode())
 		{
 			cmd.append(" -devmode");

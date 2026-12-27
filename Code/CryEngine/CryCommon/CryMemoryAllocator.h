@@ -132,6 +132,16 @@ public:
 	{
 	}
 
+	// Windows long is 32 bits even on x64. The allocation lock protects this pointer.
+	template<class T>
+	static bool ATOMIC_CAS(T* volatile* dst, T* value, T* expected)
+	{
+		if (*dst != expected)
+			return false;
+		*dst = value;
+		return true;
+	}
+
 	inline static bool ATOMIC_CAS(long volatile *dst, long val, long old_val) 
 	{
 		return (*dst = val) == val;
@@ -177,6 +187,13 @@ public:
 	Node_Alloc_Lock() { }  
 	~Node_Alloc_Lock() { }
 	
+	template<class T>
+	static bool ATOMIC_CAS(T* volatile* dst, T* value, T* expected)
+	{
+		return CryInterlockedCompareExchangePointer(reinterpret_cast<void* volatile*>(dst),
+			value, expected) == expected;
+	}
+
 	inline static bool ATOMIC_CAS(long volatile *dst, long val, long old_val) 
 	{
 		return CryInterlockedCompareExchange(dst, val, old_val) == old_val;
@@ -371,7 +388,7 @@ inline void __cas_new_head (_ListElem * volatile *__free_list, _ListElem *__new_
 	do {
 		__old_head = *__free_list;
 		__new_head->_M_next = __old_head;
-	} while (!Node_Alloc_Lock<__threads, __size>::ATOMIC_CAS((long volatile*)__free_list, (long)__new_head, (long)__old_head));
+	} while (!Node_Alloc_Lock<__threads, __size>::ATOMIC_CAS(__free_list, __new_head, __old_head));
 }
 
 
@@ -391,7 +408,7 @@ void* node_alloc<_alloc, __threads, _Size>::_M_allocate(size_t __n)
 			break;
 		}
 	}
-	while (!Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS((long volatile*)__my_free_list, (long)__r->_M_next, (long)__r));
+	while (!Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS(__my_free_list, __r->_M_next, __r));
 
 	Node_Alloc_Lock<__threads, _Size>::ATOMIC_EXCHANGE_ADD(&_S_wasted_in_allocation,((allocated + 1) << _ALIGN_SHIFT) - __n);
 	Node_Alloc_Lock<__threads, _Size>::ATOMIC_EXCHANGE_ADD(&_S_wasted_in_blocks,-((allocated + 1) << _ALIGN_SHIFT));
@@ -487,7 +504,7 @@ _Node_alloc_obj* node_alloc<_alloc,__threads, _Size>::_S_refill(size_t __n) {
 		__next_obj->_M_next = *__my_free_list;
 		// !!!!
 
-	} while (!Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS((long volatile*)__my_free_list, (long)__new_head, (long)__next_obj->_M_next));
+	} while (!Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS(__my_free_list, __new_head, __next_obj->_M_next));
 
 	return __result;
 }
@@ -511,7 +528,7 @@ char* node_alloc<_alloc,__threads, _Size>::_S_chunk_alloc(size_t _p_size,
 		__pblock = _S_free_mem_blocks;
 		if (__pblock == 0) break;
 	}
-	while (!Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS((long volatile*)&_S_free_mem_blocks, (long)__pblock->_M_next, (long)__pblock));
+	while (!Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS(&_S_free_mem_blocks, __pblock->_M_next, __pblock));
 
 	if (__pblock != 0) 
 	{
@@ -606,7 +623,7 @@ char* node_alloc<_alloc,__threads, _Size>::_S_chunk_alloc(size_t _p_size,
 	_Node_alloc_Mem_block_Huge * volatile  __old_block;
 	do {
 		__old_block = __pCurrentHugeBlock;
-	} while (!Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS((long volatile *)&__pCurrentHugeBlock, (long)__pBlock, (long)__old_block));
+	} while (!Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS(&__pCurrentHugeBlock, __pBlock, __old_block));
 
 	//__cas_new_head(__pCurrentHugeBlock)
 
@@ -803,7 +820,7 @@ void node_alloc<_alloc,__threads, _Size>::_S_freememblocks_delete_inside(int num
 			break;
 		}
 	}
-	while (Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS((long volatile *)__pList, (long)__r->_M_next, (long)__r));
+	while (Node_Alloc_Lock<__threads, _Size>::ATOMIC_CAS(__pList, __r->_M_next, __r));
 
 	_Mem_block * __pcur = __REINTERPRET_CAST(_Mem_block *, *__pList), *__pnext, *__pfirst;
 	__pfirst = __pcur;

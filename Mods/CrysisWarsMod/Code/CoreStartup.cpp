@@ -3,6 +3,7 @@
 #include "CoreStartup.h"
 #include <IGameFramework.h>
 #include <IGameStartup.h>
+#include <IHardwareMouse.h>
 #include <cwchar>
 #include <cstdio>
 #include <iterator>
@@ -12,6 +13,59 @@ extern "C" IGame* CreateGame(IGameFramework* framework);
 
 namespace
 {
+	// CryRenderD3D9 and CryRenderD3D10 create a window of this class when a
+	// host has not supplied one. Registration must precede framework Init.
+	constexpr char WindowClass[] = "CryENGINE";
+	ISystem* windowSystem = nullptr;
+
+	LRESULT CALLBACK GameWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+	{
+		if (message == WM_CLOSE)
+		{
+			PostQuitMessage(0);
+			return 0;
+		}
+		if (windowSystem)
+		{
+			const int x = static_cast<short>(LOWORD(lparam));
+			const int y = static_cast<short>(HIWORD(lparam));
+			auto dispatch = [](ESystemEvent event, UINT_PTR first = 0, UINT_PTR second = 0) {
+				if (auto* events = windowSystem->GetISystemEventDispatcher())
+					events->OnSystemEvent(event, first, second);
+			};
+			switch (message)
+			{
+			case WM_SETFOCUS:
+			case WM_KILLFOCUS:
+				dispatch(ESYSTEM_EVENT_CHANGE_FOCUS, message == WM_SETFOCUS);
+				break;
+			case WM_MOVE:
+				dispatch(ESYSTEM_EVENT_MOVE, x, y);
+				break;
+			case WM_SIZE:
+				if (wparam != SIZE_MINIMIZED)
+					dispatch(ESYSTEM_EVENT_RESIZE, LOWORD(lparam), HIWORD(lparam));
+				break;
+			case WM_INPUTLANGCHANGE:
+				dispatch(ESYSTEM_EVENT_LANGUAGE_CHANGE, wparam, lparam);
+				break;
+			case WM_MOUSEMOVE:
+			case WM_LBUTTONDOWN:
+			case WM_LBUTTONUP:
+			case WM_LBUTTONDBLCLK:
+				if (auto* mouse = windowSystem->GetIHardwareMouse())
+				{
+					const auto event = message == WM_MOUSEMOVE ? HARDWAREMOUSEEVENT_MOVE :
+						message == WM_LBUTTONDOWN ? HARDWAREMOUSEEVENT_LBUTTONDOWN :
+						message == WM_LBUTTONUP ? HARDWAREMOUSEEVENT_LBUTTONUP : HARDWAREMOUSEEVENT_LBUTTONDOUBLECLICK;
+					mouse->Event(x, y, event);
+				}
+				return 0;
+			}
+		}
+		return DefWindowProcA(window, message, wparam, lparam);
+	}
+
 	HMODULE OpenFramework()
 	{
 		// Use the launcher directory even if the current directory is the game root.
@@ -31,7 +85,7 @@ namespace
 	public:
 		IGameRef Init(SSystemInitParams& params) override
 		{
-			if (m_action)
+			if (m_action || !RegisterWindow(params))
 				return {};
 			m_action = OpenFramework();
 			if (!m_action)
@@ -42,6 +96,8 @@ namespace
 				return {};
 
 			params.pSystem = gEnv->pSystem;
+			if (m_windowOwner)
+				windowSystem = params.pSystem;
 			CryLogAlways("C++20 GameDll initialized in base game mode.");
 			gEnv->pSystem->ExecuteCommandLine();
 			return IGameRef(m_session.Slot());
@@ -49,7 +105,10 @@ namespace
 
 		void Shutdown() override
 		{
+			windowSystem = nullptr;
 			m_session.Shutdown();
+			if (auto owner = std::exchange(m_windowOwner, nullptr))
+				UnregisterClassA(WindowClass, owner);
 			if (auto module = std::exchange(m_action, nullptr))
 				FreeLibrary(module);
 		}
@@ -111,6 +170,27 @@ namespace
 		}
 
 	private:
+		bool RegisterWindow(const SSystemInitParams& params)
+		{
+			if (params.bDedicatedServer || params.hWnd)
+				return true;
+			auto exe = params.hInstance ? static_cast<HINSTANCE>(params.hInstance) : GetModuleHandleW(nullptr);
+			WNDCLASSA wc{};
+			if (GetClassInfoA(exe, WindowClass, &wc))
+				return true; // A host can supply its own class. It retains ownership.
+			wc.style = CS_OWNDC | CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
+			wc.lpfnWndProc = GameWindowProc;
+			wc.hInstance = exe;
+			wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+			wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+			wc.lpszClassName = WindowClass;
+			if (!RegisterClassA(&wc))
+				return false;
+			m_windowOwner = exe;
+			return true;
+		}
+
+		HINSTANCE m_windowOwner = nullptr;
 		HMODULE m_action = nullptr;
 		cry::startup::Session<IGameFramework, IGame> m_session;
 	};

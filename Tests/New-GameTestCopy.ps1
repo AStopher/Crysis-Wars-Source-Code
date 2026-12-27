@@ -14,7 +14,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Root,
     [Parameter(Mandatory = $true)][string]$Destination,
-    [ValidateSet('Win32','x64','Both')][string]$Platform = 'Both',
+    [ValidateSet('x64')][string]$Platform = 'x64',
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Language,
     [switch]$PlanOnly,
     [switch]$SkipEditorProjects
@@ -58,18 +58,11 @@ $parent = Get-Item -LiteralPath ([IO.Path]::GetDirectoryName($target))
 if (!$parent.PSIsContainer) { throw 'The destination parent must be a directory.' }
 Assert-LocalDirectory $parent
 
-$bins = switch ($Platform) {
-    'Win32' { 'Bin32' }
-    'x64'   { 'Bin64' }
-    'Both'  { 'Bin32'; 'Bin64' }
-}
-$dirs = @('Game') + @($bins)
+$dirs = @('Game', 'Bin64')
 if (Test-Path -LiteralPath ($base + 'PB') -PathType Container) { $dirs += 'PB' }
 foreach ($dir in $dirs) { Assert-LocalDirectory (Get-Item -LiteralPath ($base + $dir)) }
-foreach ($bin in $bins) {
-    if (!(Test-Path -LiteralPath ($base + "$bin\CryGame.dll") -PathType Leaf)) {
-        throw "Missing $bin\CryGame.dll."
-    }
+if (!(Test-Path -LiteralPath ($base + 'Bin64\CryGame.dll') -PathType Leaf)) {
+    throw 'Missing Bin64\CryGame.dll.'
 }
 $entries = [System.Collections.Generic.List[object]]::new()
 [long]$total = 0
@@ -80,7 +73,7 @@ foreach ($dir in $dirs) {
     foreach ($item in (Read-Tree (Get-Item -LiteralPath ($base + $dir)))) {
         $key = $item.FullName.Substring($base.Length)
         if ($key -match '\.(patch[0-9]+|log|bak|dmp|tmp)$') { continue }
-        if ($key -match '^Bin(32|64)\\' -and $key -notmatch '^Bin(32|64)\\([^\\]+\.dll|Crysis(WarsDedicatedServer)?\.exe|[^\\]+\.manifest)$') { continue }
+        if ($key -match '^Bin64\\' -and $key -notmatch '^Bin64\\([^\\]+\.dll|Crysis(WarsDedicatedServer)?\.exe|WarsLauncher(Compact)?\.exe|[^\\]+\.manifest)$') { continue }
         if ($key -match '^Game\\Levels\\' -and $key -notmatch '^Game\\Levels\\Multiplayer\\') { continue }
         if ($SkipEditorProjects -and $key -match '^Game\\Levels\\Multiplayer\\.+\\[^\\]+\.cry$' -and
             [IO.Path]::GetFileNameWithoutExtension($item.Name) -ieq $item.Directory.Name -and

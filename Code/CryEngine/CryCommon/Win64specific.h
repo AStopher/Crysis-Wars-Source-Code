@@ -3,7 +3,7 @@
 //  Crytek Engine Source File.
 //  Copyright (C), Crytek Studios, 2002.
 // -------------------------------------------------------------------------
-//  File name:   Win32specific.h
+//  File name:   Win64specific.h
 //  Version:     v1.00
 //  Created:     31/03/2003 by Sergiy.
 //  Compilers:   Visual Studio.NET

@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <type_traits>
 #include <string_view>
+#include <string>
+#include "../Code/Launcher/LauncherOptions.h"
 #include <ServerMod.h>
 #include <ServerMaps.h>
 #include "../Mods/CrysisWarsMod/Code/CoreStartup.h"
@@ -365,6 +367,36 @@ namespace
 		void Shutdown() { framework->order += 'g'; }
 	};
 
+	void TestLauncher()
+	{
+		using namespace cry::launcher;
+		Options client;
+		char command[2048]{};
+		CHECK(client.Build(command, "-mod \"Example SSM\" +r_Width 1024"));
+		CHECK(std::string_view(command) == "WarsLauncher.exe -dx9 -mod \"Example SSM\" +r_Width 1024");
+		client.Read(L"-dX10");
+		client.Read(L"-NOCRASHDIALOG");
+		client.Read(L"-StartupCheck");
+		CHECK(client.quiet && client.check && !client.dedicated);
+		CHECK(client.Build(command, "-dX10"));
+		CHECK(std::string_view(command) == "WarsLauncher.exe -dX10");
+		client.Read(L"-dx9");
+		CHECK(!client.Build(command, "-dx9 -dX10"));
+
+		Options server;
+		server.Read(L"-dedicated");
+		CHECK(server.dedicated && !server.check);
+		CHECK(server.Build(command, "-dedicated +exec server.cfg"));
+		CHECK(std::string_view(command) == "WarsLauncher.exe -dedicated +exec server.cfg");
+		const std::string longest(sizeof(command) - sizeof("WarsLauncher.exe "), 'a');
+		CHECK(server.Build(command, longest));
+		CHECK(std::strlen(command) == sizeof(command) - 1);
+		CHECK(!server.Build(command, longest + 'a'));
+		CHECK(!server.Build(command, std::string_view("abc\0def", 7)));
+		char tiny[8]{};
+		CHECK(!server.Build(tiny, ""));
+	}
+
 	void TestCoreStartup()
 	{
 		using namespace cry::startup;
@@ -409,16 +441,19 @@ namespace
 	}
 }
 
+void TestNodeAllocator();
 void TestMapDownloads(int argc, char** argv);
 
 int main(int argc, char** argv)
 {
 	try { TestMapDownloads(argc, argv); }
 	catch (const std::exception&) { return EXIT_FAILURE; }
+	TestNodeAllocator();
 	TestArrays();
 	TestKeys();
 	TestByteOrder();
 	TestEventData();
+	TestLauncher();
 	TestCoreStartup();
 	TestServerSlots();
 	TestServerMod();

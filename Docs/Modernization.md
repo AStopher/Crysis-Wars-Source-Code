@@ -8,16 +8,18 @@ The project uses conforming C++20, MSVC's C++ version macro, the original Window
 
 * The SDK hash map uses `std::unordered_map` with the existing hash and equality rules. Case-insensitive lookups still compare string contents.
 * Indexed events preserve the pointer-sized `GameplayEvent::extra` field. Use `EntityIdExtra` and `GetExtraEntityId` only for events that carry an entity ID.
-* The aligned array allocator preserves the existing prefix and 16-byte element alignment on both platforms. Copying during reallocation respects the smaller block. Sized and unsized deletes return memory to the same module.
+* The aligned array allocator preserves the existing prefix and 16-byte element alignment on x64. Copying during reallocation respects the smaller block. Sized and unsized deletes return memory to the same module.
 * A one-byte `SwapEndian` needs no type metadata. This removes the [original Debug link failure](https://stackoverflow.com/questions/24580523/) without changing the multi-byte path.
 * Owners use `std::unique_ptr` and the grab handler processes every item in order. If a mod implements `ILoadGame::GetSection`, update that override and move the section owner when transferring it.
 
+The node allocator uses typed pointer updates for list heads, free blocks and the current chunk. A Windows `long` cannot store an x64 address. The regression tests cover different upper halves with identical low bits and a real pool refill, return and reuse. A source fix in the SDK cannot change the compiled allocator in retail engine libraries. See [Windows 11 startup](WindowsLauncher.md).
+
 ## Porting and release checks
 
-1. Start from a clean source checkout. Keep a copy of the working mod, its scripts and configuration. Build both architectures with matching platform tools.
+1. Start from a clean source checkout. Keep a copy of the working mod, its scripts and configuration. Build x64 with the matching Visual Studio tools.
 2. Run the SDK checks described in the [README](../README.md). Check that `CreateGame` and `CryModuleGetMemoryInfo` are exported for the correct host. A complete legacy GameDll owns the game instance. Do not load it beside a second GameDll.
 3. Rebuild local code that uses changed C++ types. A matching export table and pointer size cannot prove compatibility across compiler generations. In particular, check STL containers, memory ownership, serialization and any custom interfaces crossing a DLL boundary. Avoid transferring ownership of a CRT allocation between modules.
-4. Test a Profile build in an isolated game installation. Start the dedicated server, load a map, connect a compatible client, change maps, disconnect, reconnect and shut down. Inspect logs, script callbacks and scores. Check saves and reloads where the mod uses them. Repeat on each architecture you distribute.
+4. Test a Profile build in an isolated game installation. Start the dedicated server, load a map, connect a compatible client, change maps, disconnect, reconnect and shut down. Inspect logs, script callbacks and scores. Check saves and reloads where the mod uses them.
 5. Keep the known working binary and scripts together for rollback. Stop the process before replacing files.
 
 ## Further refactoring

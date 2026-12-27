@@ -1,14 +1,14 @@
-# Crysis Wars C++20 mod SDK
+# Crysis Wars x64 C++20 mod SDK
 
 This branch builds the Crysis Wars game module and exposes the CryAction and CryCommon headers for mod development. The [original SDK snapshot](https://github.com/AStopher/Crysis-Wars-Source-Code/tree/9cfe9fa887f6583b72f3bf1dc3c5609077e44fc6) remains available for comparison.
 
 ## Build in Visual Studio
 
-Install Visual Studio with **Desktop development with C++**, the x86 and x64 MSVC tools and a Windows 10 or 11 SDK. The solution selects v143 under Visual Studio 2022 and v145 under Visual Studio 2026.
+Install Visual Studio with **Desktop development with C++**, the x64 MSVC tools and a Windows 10 or 11 SDK. The solution selects v143 under Visual Studio 2022 and v145 under Visual Studio 2026.
 
 1. Open [CrysisWarsMod.sln](Mods/CrysisWarsMod/Code/CrysisWarsMod.sln).
-2. Select **Profile** for a game build or **Debug** for development. Choose **Win32** for a 32-bit host or **x64** for a 64-bit host.
-3. Choose **Build Solution**. GameDll produces the mod DLL. CryCommon and CryActionInterfaces expose the SDK sources in Solution Explorer. SDKTests builds a standalone test program.
+2. Select **Profile** for a game build or **Debug** for development. Select **x64**, the only supported platform.
+3. Choose **Build Solution**. GameDll produces the mod DLL. CryCommon and CryActionInterfaces expose the SDK sources in Solution Explorer. WarsLauncher builds a Windows 11 client and dedicated host. SDKTests builds a standalone test program.
 
 From a Visual Studio Developer PowerShell at the repository root, the equivalent x64 Profile build is
 
@@ -17,14 +17,15 @@ $solution = 'Mods\CrysisWarsMod\Code\CrysisWarsMod.sln'
 MSBuild.exe $solution /m /p:Configuration=Profile /p:Platform=x64
 ```
 
-| Configuration | Win32 output | x64 output |
-| --- | --- | --- |
-| Profile | `Mods/CrysisWarsMod/Bin32/CrysisWarsMod.dll` | `Mods/CrysisWarsMod/Bin64/CrysisWarsMod.dll` |
-| Debug | `Mods/CrysisWarsMod/Bin32/Debug/CrysisWarsMod.dll` | `Mods/CrysisWarsMod/Bin64/Debug/CrysisWarsMod.dll` |
+| Target | x64 output |
+| --- | --- |
+| Profile mod | `Mods/CrysisWarsMod/Bin64/CrysisWarsMod.dll` |
+| Debug mod | `Mods/CrysisWarsMod/Bin64/Debug/CrysisWarsMod.dll` |
+| Profile launcher | `BinTemp/x64/Profile/Launcher/WarsLauncher.exe` |
 
-For an engine test, put the matching Profile DLL in the corresponding mod folder in your own game installation. Keep a backup of the old DLL. Use the matching Crysis Wars executable with `-mod CrysisWarsMod`. The retail engine, game data, scripts and MSVC runtime are external dependencies. Build outputs stay separate from installed games.
+For an engine test, put the matching Profile DLL in the corresponding mod folder in your own game installation. Keep a backup of the old DLL. Keep the original x64 game module for `-mod CrysisWarsMod`. The retail engine, game data, scripts and MSVC runtime are external dependencies. Build outputs stay separate from installed games.
 
-To test the game without `-mod`, build the [experimental base game target](Docs/BaseGame.md) in a separate test copy. Its 32-bit startup path has been exercised on a dedicated host. Client and 64-bit runtime checks are outstanding.
+See [Windows 11 startup](Docs/WindowsLauncher.md) for the x64 launcher, DirectX preflight and startup checks. To run without `-mod`, use the [base game target](Docs/BaseGame.md) in a separate copy. Rebuild older server mods from source for x64. A 32-bit DLL cannot load in an x64 process.
 
 See [Windows launch checks and test copies](Docs/InstalledGame.md) to inspect your installed binaries, review dependencies and stage a smaller multiplayer copy.
 

@@ -11,8 +11,8 @@ param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string]$Path,
 
-    [ValidateSet('Win32', 'x64')]
-    [string]$Platform,
+    [ValidateSet('x64')]
+    [string]$Platform = 'x64',
 
     [string]$Reference,
 
@@ -41,7 +41,7 @@ function Read-GameDllExports {
             $exports[$Matches[2]] = [int]$Matches[1]
         }
     }
-    if (!$machine) { throw "$fullPath is not a supported x86 or x64 image." }
+    if ($machine -ne 'x64') { throw "$fullPath must be an x64 image." }
     $required = @('CreateGame', 'CryModuleGetMemoryInfo')
     if ($BaseGame) { $required += 'CreateGameStartup' }
     foreach ($name in $required) {

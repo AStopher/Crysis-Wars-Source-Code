@@ -17,13 +17,15 @@
       <Optimization Condition="'$(Configuration)' == 'Profile'">MaxSpeed</Optimization>
       <IntrinsicFunctions Condition="'$(Configuration)' == 'Profile'">true</IntrinsicFunctions>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <RuntimeTypeInfo Condition="'$(Platform)' == 'Win32'">false</RuntimeTypeInfo>
     </ClCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <LargeAddressAware Condition="'$(Platform)' == 'Win32'">true</LargeAddressAware>
+      <AdditionalOptions Condition="'$(Configuration)' == 'Profile'">/PDBALTPATH:$(TargetName).pdb %(AdditionalOptions)</AdditionalOptions>
       <OptimizeReferences Condition="'$(Configuration)' == 'Profile'">true</OptimizeReferences>
       <EnableCOMDATFolding Condition="'$(Configuration)' == 'Profile'">true</EnableCOMDATFolding>
     </Link>
   </ItemDefinitionGroup>
+  <Target Name="RequireWarsX64" BeforeTargets="PrepareForBuild" Condition="'$(Platform)' != 'x64'">
+    <Error Text="Crysis Wars requires an x64 build. Select x64 in Configuration Manager." />
+  </Target>
 </Project>
