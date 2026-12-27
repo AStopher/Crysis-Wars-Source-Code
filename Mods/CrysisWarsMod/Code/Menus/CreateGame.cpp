@@ -121,7 +121,6 @@ m_VoIP(false),
 m_autoTeamBalance(false),
 m_controllersOnly(false),
 m_randomize(false),
-m_anticheat(false),
 m_dedicated(false),
 m_dx10(false),
 m_TOD(true),
@@ -218,14 +217,6 @@ void CMultiPlayerMenu::SCreateGame::StartServer()
   if(ICVar* var = pConsole->GetCVar("sv_lanonly"))
 		var->Set(m_lan?1:0);
 
-  if(m_anticheat)
-		pConsole->ExecuteString("net_pb_sv_enable true");
-  else
-    pConsole->ExecuteString("net_pb_sv_enable false");
-
-	if(ICVar* var = pConsole->GetCVar("hud_creategame_pb_server"))
-		var->Set(m_anticheat?1:0);
-
   string command("sv_gamerules ");
   command.append(rotation->GetNextGameRules());
   gEnv->pConsole->ExecuteString(command.c_str()); 
@@ -259,9 +250,6 @@ void CMultiPlayerMenu::SCreateGame::StartServer()
 	
   if(m_dedicated)
   {
-    //command = "g_nextlevel +" + command;
-    if(m_anticheat)
-      command = "net_pb_sv_enable true +" + command;
     StartDedicated(command);
   } 
   else
@@ -446,7 +434,7 @@ void CMultiPlayerMenu::SCreateGame::GetGlobalSettings()
       m_randomize = IsTrue(valueArray[i]);
       break;
     case eCGO_anticheat:
-      m_anticheat = IsTrue(valueArray[i]);
+      // Ignore the retired checkbox. Only the server config controls fair play.
       break;
     case eCGO_dedicated:
       m_dedicated = IsTrue(valueArray[i]);
@@ -536,13 +524,6 @@ void CMultiPlayerMenu::SCreateGame::SetGlobalSettings()
 		m_controllersOnly = !stricmp(v->GetString(),"gamepad");
 		keyArray.push_back(VALUE_BY_KEY(eCGO_controllersOnly,gCreateGameOptions));
 		valueArray.push_back(m_controllersOnly?"1":"0");
-	}
-
-	if(ICVar* v = gEnv->pConsole->GetCVar("hud_creategame_pb_server"))
-	{
-		m_anticheat = v->GetIVal()!=0;
-		keyArray.push_back(VALUE_BY_KEY(eCGO_anticheat,gCreateGameOptions));
-		valueArray.push_back(m_anticheat?"1":"0");
 	}
 
 	if(ICVar* v = gEnv->pConsole->GetCVar("g_tk_punish_limit"))

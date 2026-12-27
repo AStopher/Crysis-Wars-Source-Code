@@ -412,7 +412,6 @@ void SCVars::InitCVars(IConsole *pConsole)
 	pConsole->Register("hud_showBigVehicleReload", &hud_showBigVehicleReload, 0, 0, "Enables an additional reload bar around the crosshair in big vehicles.");
 	pConsole->Register("hud_radarScanningDelay", &hud_binocsScanningDelay, 0.55f, VF_CHEAT, "Defines the delay in seconds the binoculars take to scan an object.");
 	pConsole->Register("hud_binocsScanningWidth", &hud_binocsScanningWidth, 0.3f, VF_CHEAT, "Defines the width/height in which the binocular raycasts are offset from the center to scan objects.");
-	pConsole->Register("hud_creategame_pb_server", &hud_creategame_pb_server, 0, 0, "Contains the value of the Punkbuster checkbox in the create game screen.");
 
 	// Controller aim helper cvars
 	pConsole->Register("aim_assistSearchBox", &aim_assistSearchBox, 100.0f, 0, "The area autoaim looks for enemies within");
@@ -838,7 +837,6 @@ void SCVars::ReleaseCVars()
 	pConsole->UnregisterVariable("hud_showBigVehicleReload", true);
 	pConsole->UnregisterVariable("hud_binocsScanningDelay", true);
 	pConsole->UnregisterVariable("hud_binocsScanningWidth", true);
-	pConsole->UnregisterVariable("hud_creategame_pb_server", true);
 	pConsole->UnregisterVariable("hud_alternateCrosshairSpread", true);
 	pConsole->UnregisterVariable("hud_alternateCrosshairSpreadCrouch", true);
 	pConsole->UnregisterVariable("hud_alternateCrosshairSpreadNeutral", true);

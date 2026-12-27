@@ -34,7 +34,6 @@ struct CMultiPlayerMenu::SCreateGame
   bool    m_autoTeamBalance;
   bool    m_controllersOnly;
   bool    m_randomize;
-  bool    m_anticheat;
   bool    m_dedicated;
   bool    m_dx10;
   bool    m_TOD;

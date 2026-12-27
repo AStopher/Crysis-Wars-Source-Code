@@ -131,7 +131,6 @@ private:
 	//************ OPTION FUNCTIONS ************
 	void SetAntiAliasingMode(const char* params);
 	void SetDifficulty(const char* params);
-	void PBClient(const char* params);
 	//initialize option-functions
 	void InitOpFuncMap();
 	//option-function mapper
@@ -148,7 +147,6 @@ private:
 	const char *m_defaultColorLine;
 	const char *m_defaultColorOver;
 	const char *m_defaultColorText;
-	bool m_pbEnabled;
 	bool m_firstStart;
 
 };

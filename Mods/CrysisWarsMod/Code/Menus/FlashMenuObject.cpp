@@ -2998,7 +2998,7 @@ void CFlashMenuObject::InitStartMenu()
 		gEnv->pSystem->GetProductVersion().ToString(strProductVersion);
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDSTART]->Invoke("setGameVersion", strProductVersion);
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDSTART]->SetVariable("GamepadAvailableVar",m_iGamepadsConnected?1:0);
-		m_apFlashMenuScreens[MENUSCREEN_FRONTENDSTART]->SetVariable("PBLoaded",gEnv->pNetwork->IsPbInstalled());
+		m_apFlashMenuScreens[MENUSCREEN_FRONTENDSTART]->SetVariable("PBLoaded",false);
 #if defined(WIN64)
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDSTART]->Invoke("set64Bit",true);
 #endif
@@ -3094,7 +3094,7 @@ void CFlashMenuObject::InitIngameMenu()
 		char strProductVersion[256];
 		gEnv->pSystem->GetProductVersion().ToString(strProductVersion);
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDINGAME]->Invoke("setGameVersion", strProductVersion);
-		m_apFlashMenuScreens[MENUSCREEN_FRONTENDINGAME]->SetVariable("PBLoaded",gEnv->pNetwork->IsPbInstalled());
+		m_apFlashMenuScreens[MENUSCREEN_FRONTENDINGAME]->SetVariable("PBLoaded",false);
 #if defined(WIN64)
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDINGAME]->Invoke("set64Bit",true);
 #endif

@@ -1531,7 +1531,9 @@ void  CMPLobbyUI::DisplayServerList()
     m_cmd = MPPath;
     m_cmd += "AddServer\0";
 
-		SFlashVarValue args[] = {server.m_serverId, server.m_hostName.c_str(), server.m_ping, uiNumPlayers, server.m_mapName.c_str(), server.m_gameTypeName.c_str(), uiIP, server.m_hostPort, server.m_private, server.m_official, server.m_favorite, server.m_anticheat, server.m_canjoin, server.m_gameVersion.c_str()};
+    // Argument 12 asks Flash to require the retired PunkBuster client.
+    // Keep the server flag for the anti-cheat filter and details only.
+		SFlashVarValue args[] = {server.m_serverId, server.m_hostName.c_str(), server.m_ping, uiNumPlayers, server.m_mapName.c_str(), server.m_gameTypeName.c_str(), uiIP, server.m_hostPort, server.m_private, server.m_official, server.m_favorite, false, server.m_canjoin, server.m_gameVersion.c_str()};
     m_player->Invoke(m_cmd.c_str(), args, sizeof(args)/sizeof(args[0]));
 
   }

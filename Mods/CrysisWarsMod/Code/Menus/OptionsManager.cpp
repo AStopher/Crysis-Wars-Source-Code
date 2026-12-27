@@ -43,7 +43,6 @@ COptionsManager::COptionsManager() : m_pPlayerProfileManager(NULL)
 
 	m_eCrysisProfileColor = CrysisProfileColor_Default;
 
-	m_pbEnabled = false;
 	m_firstStart = false;
 
 	InitOpFuncMap();
@@ -122,13 +121,13 @@ ILINE bool IsOption(const char* attribName, const char*& cVarName, bool& bWriteT
 	{
 		cVarName = attribName+optionPrefixLen;
 		bWriteToCfg = false;
-		return true;
+		return stricmp(cVarName, "pb_client") != 0;
 	}
 	if (strncmp(attribName, optionPrefixConfig, optionPrefixConfigLen) == 0)
 	{
 		cVarName = attribName+optionPrefixConfigLen;
 		bWriteToCfg = true;
-		return true;
+		return stricmp(cVarName, "pb_client") != 0;
 	}
 	return false;
 }
@@ -175,22 +174,7 @@ void COptionsManager::InitProfileOptions(bool switchProfiles)
 			if(!bWriteToCfg || switchProfiles)
 			{
 				string value;
-				if(!strcmp(attribCVar, "pb_client"))
-				{
-					GetProfileValue(attrib.name, value);
-					if(atoi(value)==0)
-					{
-						m_pbEnabled = false;
-						gEnv->pConsole->ExecuteString("net_pb_cl_enable false");
-					}
-					else
-					{
-						m_pbEnabled = true;
-						gEnv->pConsole->ExecuteString("net_pb_cl_enable true");
-					}
-					continue;
-				}
-				else if(!strcmp(attribCVar, "fsaa_mode"))
+				if(!strcmp(attribCVar, "fsaa_mode"))
 				{
 					GetProfileValue(attrib.name, value);
 					SetAntiAliasingMode(value.c_str());
@@ -266,20 +250,7 @@ void COptionsManager::ResetDefaults(const char* option)
 					SetCrysisProfileColor(color.c_str());
 				}
 
-				if(!strcmp(attribCVar,"pb_client"))
-				{
-					if(atoi(value)==0)
-					{
-						m_pbEnabled = false;
-						gEnv->pConsole->ExecuteString("net_pb_cl_enable false");
-					}
-					else
-					{
-						m_pbEnabled = true;
-						gEnv->pConsole->ExecuteString("net_pb_cl_enable true");
-					}
-				}
-				else if(!strcmp(attribCVar, "g_difficultyLevel"))
+				if(!strcmp(attribCVar, "g_difficultyLevel"))
 				{
 					SetDifficulty(value);
 				}
@@ -320,12 +291,7 @@ void COptionsManager::UpdateFlashOptions()
 
 	for(;it!=end;++it)
 	{
-		if(!strcmp(it->first.c_str(),"pb_client"))
-		{
-			SFlashVarValue option[3] = {"pb_client", m_pbEnabled, true};
-			pCurrentMenu->Invoke("Root.MainMenu.Options.SetOption", option, 3);
-		}
-		else if(!stricmp(it->first.c_str(), "fsaa_mode"))
+		if(!stricmp(it->first.c_str(), "fsaa_mode"))
 		{
 			if(g_pGame->GetMenu())
 			{
@@ -379,11 +345,7 @@ void COptionsManager::UpdateToProfile()
 	for(;it!=end;++it)
 	{
 		const SOptionEntry& entry = it->second;
-		if(!strcmp(it->first.c_str(),"pb_client"))
-		{
-			SaveValueToProfile(entry.name.c_str(), m_pbEnabled?1:0);
-		}
-		else if(!strcmp(it->first.c_str(), "fsaa_mode"))
+		if(!strcmp(it->first.c_str(), "fsaa_mode"))
 		{
 			string value("");
 			if(g_pGame->GetMenu())
@@ -484,7 +446,7 @@ bool COptionsManager::HandleFSCommand(const char *szCommand,const char *szArgs)
 			return true; // it's a CVAR, we are done!
 		}
 	}
-	//else //does this map to an options function? even if it is inside m_profileOptions, but not a console variable (e.g. pb_client), we want to see if it's a registered command
+	// Some options are commands without a corresponding console variable.
 	{
 		TOpFuncMapIt iter = m_opFuncMap.find(szCommand);
 		if(iter!=m_opFuncMap.end())
@@ -765,26 +727,6 @@ void COptionsManager::SetDifficulty(const char* params)
 
 //-----------------------------------------------------------------------------------------------------
 
-void COptionsManager::PBClient(const char* params)
-{
-	if(params)
-	{
-		int value = atoi(params);
-		if(value==0)
-		{
-			m_pbEnabled = false;
-			gEnv->pConsole->ExecuteString("net_pb_cl_enable false");
-		}
-		else
-		{
-			m_pbEnabled = true;
-			gEnv->pConsole->ExecuteString("net_pb_cl_enable true");
-		}
-	}
-}
-
-//-----------------------------------------------------------------------------------------------------
-
 void COptionsManager::InitOpFuncMap()
 {
 	//set-up function pointer for complex options
@@ -792,7 +734,6 @@ void COptionsManager::InitOpFuncMap()
 	m_opFuncMap["SetAntiAliasingMode"] = &COptionsManager::SetAntiAliasingMode;
 	m_opFuncMap["AutoDetectHardware"] = &COptionsManager::AutoDetectHardware;
 	m_opFuncMap["g_difficultyLevel"] = &COptionsManager::SetDifficulty;
-	m_opFuncMap["pb_client"] = &COptionsManager::PBClient;
 }
 
 //-----------------------------------------------------------------------------------------------------

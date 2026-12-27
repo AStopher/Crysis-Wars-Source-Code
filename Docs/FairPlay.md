@@ -2,6 +2,10 @@
 
 The x64 game DLL checks remote multiplayer requests. The default build keeps the stock network protocol. Set `sv_fairPlay 1` on the server to enable behaviour checks. This is the default. With `sv_fairPlay 0`, the optional movement and bullet obstruction checks and automatic kicks stop. Input bounds, ownership checks and server control of LAW rockets remain in effect.
 
+## Server settings
+
+The SDK no longer starts PunkBuster from old profiles, the options screen or Create Game. The server operator controls fair play through `sv_fairPlay`. The browser keeps the advertised anti-cheat value for sorting, filters and details. Its original shield flag required a legacy client that cannot run on x64, so the game leaves that flag off. A legacy server can still reject a connection. Remove explicit PunkBuster startup commands from custom configuration files when upgrading.
+
 ## Enforcement
 
 Four observations of the same issue within 30 seconds queue a kick. Observations less than 500 ms apart count once. The server checks the current actor, channel and local channel serial again at the game update before calling `Disconnect(eDC_Kicked)`. Disconnects and new rules clear the records. Nothing is written to a ban list. The checks exclude local and fake channels from enforcement. Invalid actions can be dropped without a strike.

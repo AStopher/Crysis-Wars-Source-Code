@@ -373,7 +373,6 @@ struct SCVars
 	float hud_fAlternateCrosshairSpreadCrouch;
 	float hud_fAlternateCrosshairSpreadNeutral;
 	int hud_iAlternateCrosshairSpread;
-	int hud_creategame_pb_server;
 
 	float aim_assistSearchBox;
 	float aim_assistMaxDistance;
