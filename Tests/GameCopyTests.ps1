@@ -55,6 +55,43 @@ try {
     foreach ($file in 'Bin32','Bin64\Editor.exe','Game\Levels\Other','Bin64\CryGame.dll.patch1','Game\Localized\Other.pak','Mods','system.cfg') {
         if (Test-Path -LiteralPath (Join-Path $target $file)) { throw "Unexpected $file." }
     }
+    $project = 'Game\Levels\Multiplayer\PS\Example\example.CRY'
+    Write-Fixture $project 'editor'
+    $keep = @(
+        'Game\Levels\Multiplayer\PS\Example\other.cry',
+        'Game\Levels\Multiplayer\PS\Example\Example.cry.xml',
+        'Game\Levels\Multiplayer\PS\Example\terraintexture.pak',
+        'Game\Levels\Multiplayer\PS\Example\Layers\Setup.lyr',
+        'Game\Levels\Multiplayer\IA\Draft\Draft.cry',
+        'Game\Other\Other.cry',
+        'Game\Other\level.pak'
+    )
+    foreach ($file in $keep) { Write-Fixture $file 'keep' }
+    $settings.Destination = Join-Path $testRoot 'with-projects'
+    $normal = & $copy @settings
+    if ($normal.SkippedEditorProjects -ne 0 -or $normal.SkippedEditorBytes -ne 0 -or
+        !(Test-Path -LiteralPath (Join-Path $settings.Destination $project) -PathType Leaf)) {
+        throw 'The default copy omitted a Sandbox project.'
+    }
+
+    $settings.Destination = Join-Path $testRoot 'without-projects'
+    $preview = & $copy @settings -SkipEditorProjects -PlanOnly
+    if ($preview.Copied -or (Test-Path -LiteralPath $settings.Destination) -or
+        $preview.SkippedEditorProjects -ne 1 -or $preview.SkippedEditorBytes -ne 6 -or
+        $preview.Files -ne ($normal.Files - 1) -or $preview.Bytes -ne ($normal.Bytes - 6)) {
+        throw 'Incorrect Sandbox project preview.'
+    }
+    $reduced = & $copy @settings -SkipEditorProjects
+    if (!$reduced.Copied -or $reduced.Files -ne $preview.Files -or $reduced.Bytes -ne $preview.Bytes -or
+        (Test-Path -LiteralPath (Join-Path $settings.Destination $project)) -or
+        [IO.File]::ReadAllText((Join-Path $source $project)) -ne 'editor') {
+        throw 'The reduced copy changed the source or disagrees with its preview.'
+    }
+    foreach ($file in ($keep + 'Game\Levels\Multiplayer\PS\Example\level.pak')) {
+        if (!(Test-Path -LiteralPath (Join-Path $settings.Destination $file) -PathType Leaf)) {
+            throw "The reduced copy omitted $file."
+        }
+    }
     Write-Output 'Game copy checks passed.'
 } finally {
     if ((Test-Path -LiteralPath $testRoot) -and

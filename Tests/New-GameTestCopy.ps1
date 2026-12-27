@@ -6,6 +6,9 @@
     backups, logs, top-level user configuration and installed mods. Keep all
     shared game packages and the existing multiplayer maps. This copies files,
     it does not provide isolation. Use a separate offline test environment.
+.PARAMETER SkipEditorProjects
+    Omit a loose multiplayer map's matching Sandbox .cry file only when
+    level.pak exists beside it. Keep projects in the source installation.
 #>
 [CmdletBinding()]
 param(
@@ -13,7 +16,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Destination,
     [ValidateSet('Win32','x64','Both')][string]$Platform = 'Both',
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Language,
-    [switch]$PlanOnly
+    [switch]$PlanOnly,
+    [switch]$SkipEditorProjects
 )
 
 Set-StrictMode -Version Latest
@@ -69,6 +73,8 @@ foreach ($bin in $bins) {
 }
 $entries = [System.Collections.Generic.List[object]]::new()
 [long]$total = 0
+[int]$skippedProjects = 0
+[long]$skippedBytes = 0
 $seen = @{}
 foreach ($dir in $dirs) {
     foreach ($item in (Read-Tree (Get-Item -LiteralPath ($base + $dir)))) {
@@ -76,6 +82,13 @@ foreach ($dir in $dirs) {
         if ($key -match '\.(patch[0-9]+|log|bak|dmp|tmp)$') { continue }
         if ($key -match '^Bin(32|64)\\' -and $key -notmatch '^Bin(32|64)\\([^\\]+\.dll|Crysis(WarsDedicatedServer)?\.exe|[^\\]+\.manifest)$') { continue }
         if ($key -match '^Game\\Levels\\' -and $key -notmatch '^Game\\Levels\\Multiplayer\\') { continue }
+        if ($SkipEditorProjects -and $key -match '^Game\\Levels\\Multiplayer\\.+\\[^\\]+\.cry$' -and
+            [IO.Path]::GetFileNameWithoutExtension($item.Name) -ieq $item.Directory.Name -and
+            [IO.File]::Exists([IO.Path]::Combine($item.DirectoryName, 'level.pak'))) {
+            $skippedProjects++
+            $skippedBytes += $item.Length
+            continue
+        }
         if ($Language -and $key -match '^Game\\Localized\\') {
             if ($key -notmatch ("^Game\\Localized\\" + [regex]::Escape($Language) + '([0-9]*\.pak|\.lng)$')) { continue }
         }
@@ -107,5 +120,7 @@ if (!$PlanOnly) {
     Language = $Language
     Files = $entries.Count
     Bytes = $total
+    SkippedEditorProjects = $skippedProjects
+    SkippedEditorBytes = $skippedBytes
     Copied = !$PlanOnly
 }
