@@ -8,6 +8,8 @@ This branch builds the Crysis Wars game module and exposes the CryAction and Cry
 
 Install Visual Studio with **Desktop development with C++**, the x64 MSVC tools and a Windows 10 or 11 SDK. The solution selects v143 under Visual Studio 2022 and v145 under Visual Studio 2026.
 
+Before building the solution, [prepare the four x64 DirectX libraries](Docs/WindowsLauncher.md#prepare-the-directx-libraries) in `BinTemp\DirectXRuntime` or set `WarsDirectXRuntimeDir` to a verified source directory. Every launcher build checks their hashes and stages them beside the executable. Building GameDll by itself does not require the launcher cache.
+
 1. Open [CrysisWarsMod.sln](Mods/CrysisWarsMod/Code/CrysisWarsMod.sln).
 2. Select **Profile** for a game build or **Debug** for development. Select **x64**, the only supported platform.
 3. Choose **Build Solution**. GameDll produces the mod DLL. CryCommon and CryActionInterfaces expose the SDK sources in Solution Explorer. WarsLauncher builds a Windows 11 client and dedicated host. SDKTests builds a standalone test program.
@@ -23,7 +25,7 @@ MSBuild.exe $solution /m /p:Configuration=Profile /p:Platform=x64
 | --- | --- |
 | Profile mod | `Mods/CrysisWarsMod/Bin64/CrysisWarsMod.dll` |
 | Debug mod | `Mods/CrysisWarsMod/Bin64/Debug/CrysisWarsMod.dll` |
-| Profile launcher | `BinTemp/x64/Profile/Launcher/WarsLauncher.exe` |
+| Profile launcher | `BinTemp/x64/Profile/Launcher/WarsLauncher.exe` and the four DirectX DLLs beside it |
 
 For an engine test, put the matching Profile DLL in the corresponding mod folder in your own game installation. Keep a backup of the old DLL. Keep the original x64 game module for `-mod CrysisWarsMod`. The retail engine, game data, scripts and MSVC runtime are external dependencies. Build outputs stay separate from installed games.
 

@@ -1,0 +1,6 @@
+@{
+    'xinput1_3.dll'      = '756cad002e1553cfa1a91ebe8c1b9380ffabe0b4b1916c4a4db802396ddfbef8'
+    'd3dx9_34.dll'       = '715fa6d4931324cca594c4fdfc60274ed29d296bb4592d102b36bc976c8b8ada'
+    'd3dx10_34.dll'      = 'f7f367df5d0fb5e32113515339d928a51d4253b1c0e21854277f67d0b271fce3'
+    'd3dcompiler_34.dll' = '95538ba7d65336b617f64d66789f3bf53f9bf52ffd4f717483d1a7e6a02c64b3'
+}

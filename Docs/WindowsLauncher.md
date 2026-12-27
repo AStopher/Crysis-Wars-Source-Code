@@ -2,6 +2,26 @@
 
 Use a separate copy of Crysis Wars 1.5 and **Bin64**. Keep the original executables and engine DLLs. The SDK builds an additional host for the game's `CreateGameStartup` interface. It does not update the installed `Crysis.exe`. The launcher uses the network and account behavior of the installed game. For offline checks, isolate the copy and its profile from the network before starting it. The `-startupcheck` and `+sv_lanonly 1` options do not provide isolation.
 
+## Prepare the DirectX libraries
+
+The x64 client needs four older Microsoft components. Use Microsoft's [DirectX End-User Runtimes (June 2010)](https://www.microsoft.com/en-us/download/details.aspx?id=8109) or your game's authentic DirectX installer. Extract the official package and run `DXSETUP.exe` if needed. Avoid downloads of individual DLLs. A recent DirectX version alone may lack these files.
+
+| x64 file | Used by |
+| --- | --- |
+| `xinput1_3.dll` | Input in both renderers |
+| `d3dx9_34.dll` | Direct3D 9 |
+| `d3dx10_34.dll` and `d3dcompiler_34.dll` | Direct3D 10 |
+
+From a **64-bit PowerShell** at the repository root, seed the ignored build cache once. The example reads the installed x64 files from Windows. If a trusted game copy already contains the four matching libraries, set `$source` to that copy's `Bin64` directory instead.
+
+```powershell
+$source = Join-Path $env:WINDIR 'System32'
+$cache = Join-Path $PWD 'BinTemp\DirectXRuntime'
+.\Code\Launcher\Stage-DirectXRuntime.ps1 -Source $source -Destination $cache
+```
+
+The [SHA-256 manifest](../Code/Launcher/DirectXRuntime.psd1) identifies the tested Microsoft x64 builds from the April 2007 XInput and June 2007 D3DX cabinets. A different version, an x86 file or a missing library fails the build. Check the source folder and installed versions if verification fails. Keep the verified hashes intact. The SDK does not download, install or commit Microsoft binaries. For redistribution, review [Microsoft's deployment guidance](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/directx-setup-for-game-developers) and applicable terms.
+
 ## Build and run
 
 Build the [Visual Studio solution](../README.md) or run the following from the repository root in a Visual Studio Developer PowerShell.
@@ -12,7 +32,13 @@ MSBuild.exe $project /p:Configuration=Profile /p:Platform=x64
 MSBuild.exe $project /p:Configuration=Profile /p:Platform=x64 /p:CompactAddressSpace=true
 ```
 
-Copy `WarsLauncher.exe` from `BinTemp\x64\Profile\Launcher` to the copy's `Bin64` directory. The second command builds an optional x64 fallback, `WarsLauncherCompact.exe`. The launchers set the current directory to the game root. Keep `Game` beside `Bin64`.
+To skip the cache, point MSBuild at a flat source folder containing the four verified files. This property works for both the project and the solution.
+
+```powershell
+MSBuild.exe $project /p:Configuration=Profile /p:Platform=x64 "/p:WarsDirectXRuntimeDir=D:\Build inputs\DirectX-x64"
+```
+
+Copy **the executable and all four DLLs** from `BinTemp\x64\Profile\Launcher` into your test copy's `Bin64` directory. Back up any existing files first. The optional x64 fallback, `WarsLauncherCompact.exe`, shares the same DLLs. Debug builds use `BinTemp\x64\Debug\Launcher`. Each build checks the source and restores missing or damaged output files. Cleaning one variant leaves the DLLs in place while the other executable exists. The launchers set the current directory to the game root. Keep `Game` beside `Bin64`.
 
 Start with the original `Bin64\CryGame.dll`. Launch `WarsLauncher.exe` for the default Direct3D 9 client. From the test game's root, these commands check the two graphics paths and the dedicated server individually.
 

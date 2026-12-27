@@ -35,6 +35,9 @@
     <TargetName Condition="'$(CompactAddressSpace)' == 'true'">WarsLauncherCompact</TargetName>
     <OutDir>$(ProjectDir)..\..\BinTemp\$(Platform)\$(Configuration)\Launcher\</OutDir>
     <IntDir>$(OutDir)obj\$(TargetName)\</IntDir>
+    <WarsDirectXRuntimeDir Condition="'$(WarsDirectXRuntimeDir)' == ''">$(ProjectDir)..\..\BinTemp\DirectXRuntime</WarsDirectXRuntimeDir>
+    <!-- Visual Studio must also verify the runtime when no C++ input changed. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
     <LinkIncremental>false</LinkIncremental>
   </PropertyGroup>
   <ItemDefinitionGroup>
@@ -58,6 +61,14 @@
   <ItemGroup>
     <ClCompile Include="WarsLauncher.cpp" />
     <ClInclude Include="LauncherOptions.h" />
+    <None Include="DirectXRuntime.psd1" />
+    <None Include="Stage-DirectXRuntime.ps1" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="StageWarsDirectXRuntime" BeforeTargets="Link" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="&quot;$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -File &quot;$(ProjectDir)Stage-DirectXRuntime.ps1&quot; -Source &quot;$(WarsDirectXRuntimeDir)\.&quot; -Destination &quot;$(TargetDir).&quot;" />
+  </Target>
+  <Target Name="CleanWarsDirectXRuntime" AfterTargets="Clean" Condition="Exists('$(TargetDir)obj\WarsDirectXRuntime.txt')">
+    <Exec Command="&quot;$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -File &quot;$(ProjectDir)Stage-DirectXRuntime.ps1&quot; -Destination &quot;$(TargetDir).&quot; -Clean" />
+  </Target>
 </Project>
