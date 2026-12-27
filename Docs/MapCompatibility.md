@@ -17,7 +17,7 @@ The checker reads the archive in memory. It never installs content or executes t
 * Invalid paths, case-insensitive duplicate entries, invalid XML and DTDs fail in either mode. Limits are 1 GiB for the ZIP, 256 MiB for the nested level archive, 8 MiB per inspected XML file, 16 missions and 30,000 entries per archive.
 * Custom folder conventions, metadata or packed binary missions may require manual review. The checker only looks for specific problems. It cannot certify a map, validate every asset or simulate a game.
 
-The rebuilt game module also vetoes changes to the engine crash-test console variable while multiplayer is active. The veto applies only where that module is loaded and the engine uses its console variable sinks. Check the archive separately, especially when connecting clients use older modules.
+The rebuilt game module also vetoes changes to the engine crash-test console variable while multiplayer is active or the process is a dedicated server. The veto applies only where that module is loaded and the engine uses its console variable sinks. Check the archive separately, especially when connecting clients use older modules.
 
 ## Query levels from Lua
 
@@ -45,7 +45,7 @@ end
 
 ## Register a trusted level extension
 
-The server initializes the SDK's built-in [LevelSetup.lua](../Mods/CrysisWarsMod/Code/Server/LevelSetup.lua) from the DLL. A pre-existing `LevelSetup` global keeps its own implementation. On a dedicated server the SDK tries to initialize during game startup. It checks again when multiplayer game rules attach. The module never searches the map archive or a plug-in folder for scripts to run.
+The server initializes the SDK's built-in [LevelSetup.lua](../Mods/CrysisWarsMod/Code/Server/LevelSetup.lua) from the DLL. A pre-existing `LevelSetup` global keeps its own implementation. On a dedicated server the SDK tries to initialize during game startup. It checks again when server game rules attach. Dedicated hosts can also run level callbacks in an offline `eGSF_LocalOnly` context, where the engine can report that network multiplayer is inactive. A client or a non-dedicated single-player session cannot activate the server setup. The module never searches the map archive or a plug-in folder for scripts to run.
 
 Call `LevelSetup.Add` from your own trusted server initialization script once the API exists and before the start-game event. The optional [SSM initialization hook](ServerMods.md) runs after the API is available. This example registers an action for one map.
 

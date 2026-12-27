@@ -6,6 +6,13 @@
 
 namespace cry::maps
 {
+	// Local-only contexts can run multiplayer rules on a dedicated host while
+	// the engine keeps its network multiplayer flag clear.
+	constexpr bool CanRunServerSetup(bool server, bool multiplayer, bool dedicated)
+	{
+		return server && (multiplayer || dedicated);
+	}
+
 	// A multiplayer map has no reason to change an engine crash-test control.
 	inline bool AllowsChange(bool multiplayer, const char* name)
 	{

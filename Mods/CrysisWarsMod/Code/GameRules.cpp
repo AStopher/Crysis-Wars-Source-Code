@@ -162,11 +162,11 @@ bool CGameRules::Init( IGameObject * pGameObject )
   
 	m_pGameFramework->GetIGameRulesSystem()->SetCurrentGameRules(this);
 	g_pGame->GetGameRulesScriptBind()->AttachTo(this);
-	if (gEnv->bServer && gEnv->bMultiplayer)
+	if (cry::maps::HasSetupContext())
 		cry::maps::InstallSetup(*m_pScriptSystem);
 
 #ifdef CRYSIS_SERVER_MOD
-	if (gEnv->bServer && gEnv->bMultiplayer)
+	if (cry::maps::HasSetupContext())
 	{
 		m_serverMod = std::make_unique<SServerMod>();
 		m_serverMod->instance.Initialize();
@@ -408,12 +408,12 @@ void CGameRules::ProcessEvent( SEntityEvent& event)
 	switch(event.event)
 	{
 	case ENTITY_EVENT_DONE:
-		if (gEnv->bServer && gEnv->bMultiplayer && m_pScriptSystem)
+		if (cry::maps::HasSetupContext() && m_pScriptSystem)
 			cry::maps::ResetSetup(*m_pScriptSystem, m_script.GetPtr());
 		break;
 
 	case ENTITY_EVENT_RESET:
-		if (gEnv->bServer && gEnv->bMultiplayer)
+		if (cry::maps::HasSetupContext())
 			cry::maps::ResetSetup(*m_pScriptSystem, m_script.GetPtr());
 		if (m_pShotValidator)
 			m_pShotValidator->Reset();
@@ -434,7 +434,7 @@ void CGameRules::ProcessEvent( SEntityEvent& event)
 		break;
 
 	case ENTITY_EVENT_START_GAME:
-		if (gEnv->bServer && gEnv->bMultiplayer)
+		if (cry::maps::HasSetupContext())
 			cry::maps::StartSetup(*m_pScriptSystem, m_script.GetPtr());
 		m_timeOfDayInitialized = false;
 		g_pGame->GetWeaponSystem()->GetTracerManager().Reset();
@@ -3901,10 +3901,10 @@ void CGameRules::ResetEntities()
 	for (TPlayerTeamIdMap::iterator tit=m_playerteams.begin(); tit!=m_playerteams.end(); tit++)
 		tit->second.resize(0);
 
-	if (gEnv->bServer && gEnv->bMultiplayer)
+	if (cry::maps::HasSetupContext())
 		cry::maps::ResetSetup(*m_pScriptSystem, m_script.GetPtr());
 	g_pGame->GetIGameFramework()->Reset(gEnv->bServer);
-	if (gEnv->bServer && gEnv->bMultiplayer)
+	if (cry::maps::HasSetupContext())
 		cry::maps::StartSetup(*m_pScriptSystem, m_script.GetPtr());
 
 //	SEntityEvent event(ENTITY_EVENT_START_GAME);

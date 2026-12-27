@@ -17,7 +17,8 @@ namespace cry::maps
 		{
 			bool OnBeforeVarChange(ICVar* variable, const char*) override
 			{
-				return AllowsChange(gEnv && gEnv->bMultiplayer, variable ? variable->GetName() : nullptr);
+				const bool active = gEnv && (gEnv->bMultiplayer || (gEnv->pSystem && gEnv->pSystem->IsDedicated()));
+				return AllowsChange(active, variable ? variable->GetName() : nullptr);
 			}
 			void OnAfterVarChange(ICVar*) override {}
 		};
@@ -31,6 +32,12 @@ namespace cry::maps
 			    setup.GetPtr() && setup->HaveValue(method))
 				Script::CallMethod(setup.GetPtr(), method, rules);
 		}
+	}
+
+	bool HasSetupContext()
+	{
+		return gEnv && CanRunServerSetup(gEnv->bServer, gEnv->bMultiplayer,
+			gEnv->pSystem && gEnv->pSystem->IsDedicated());
 	}
 
 	void RegisterGuard(IConsole& console)

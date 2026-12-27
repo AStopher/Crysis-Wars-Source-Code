@@ -305,6 +305,11 @@ namespace
 	{
 		using namespace cry::maps;
 		TestLevels levels;
+		CHECK(CanRunServerSetup(true, false, true));
+		CHECK(CanRunServerSetup(true, true, false));
+		CHECK(!CanRunServerSetup(false, true, false));
+		CHECK(!CanRunServerSetup(false, true, true));
+		CHECK(!CanRunServerSetup(true, false, false));
 		CHECK(AllowsChange(false, "sys_crashtest"));
 		CHECK(!AllowsChange(true, "SYS_CrashTest"));
 		CHECK(AllowsChange(true, "sv_maxplayers") && AllowsChange(true, nullptr));

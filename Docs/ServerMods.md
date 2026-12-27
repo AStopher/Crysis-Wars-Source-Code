@@ -40,6 +40,8 @@ This selector is ignored by Git. Import only trusted property sheets. MSBuild ca
 | `OnJoin(const Client&, bool reset)` | After the actor check, before the entered-game script |
 | `OnDisconnect(const Client&, bool keepClient)` | Before disconnect cleanup, even if the actor has gone |
 
+On a dedicated host, server initialization also runs in a local-only context (`eGSF_LocalOnly`). This lets you test [level setup callbacks](MapCompatibility.md) offline even when the engine reports multiplayer as inactive. An offline actor without a network channel cannot exercise authenticated player callbacks.
+
 These are notifications. The connect callback runs after actor creation and cannot authorize admission. Treat the event and its `ProfileText()` pointer as borrowed until the callback returns. Copy any data that must live longer. A missing channel or non-positive profile has empty profile text. Channel numbers may be reused.
 
 ## Port an older mod
