@@ -63,6 +63,28 @@ int main()
 	const Vec aim{1.0f, 0.0f, 0.0f};
 	const float nan = std::numeric_limits<float>::quiet_NaN();
 	const float inf = std::numeric_limits<float>::infinity();
+	struct Launcher
+	{
+		float rate = 14.0f, wait = 0;
+		bool reloading = false, empty = false;
+		bool CanFire(bool ammo) const { return !reloading && (!ammo || !empty) && wait <= 0.f; }
+		float GetFireRate() const { return rate; }
+	} launcher;
+	launcher.wait = LaunchInterval(launcher);
+	CHECK(launcher.wait > 4.28f && launcher.wait < 4.29f);
+	CHECK(LaunchInterval(launcher) == 0.f);
+	launcher.wait = 0;
+	launcher.reloading = true;
+	CHECK(LaunchInterval(launcher) == 0.f);
+	launcher.reloading = false;
+	launcher.empty = true;
+	CHECK(LaunchInterval(launcher) == 0.f);
+	launcher.empty = false;
+	CHECK(LaunchInterval(launcher) > 0.f);
+	launcher.rate = nan;
+	CHECK(LaunchInterval(launcher) == 0.f);
+	launcher.rate = 0;
+	CHECK(LaunchInterval(launcher) == 0.f);
 	const Mode mode;
 	Shot shot{{-90, 50, 10}, {0, 0, 1}, {0, -300, 0}, {0, 0, 90}, 99.0f, 42};
 	CHECK(MakeLaunch(actor, muzzle, aim, mode, shot));

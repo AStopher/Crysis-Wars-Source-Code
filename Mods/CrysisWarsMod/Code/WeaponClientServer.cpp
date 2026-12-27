@@ -476,6 +476,7 @@ IMPLEMENT_RMI(CWeapon, SvRequestShootEx)
 
 	SvRequestShootExParams launch;
 	const bool rocket = IsBallisticMode(m_fm);
+	float interval = 0.f;
 	if (rocket)
 	{
 		// A fire request is only a trigger. Never use the remote muzzle,
@@ -486,6 +487,8 @@ IMPLEMENT_RMI(CWeapon, SvRequestShootEx)
 			!m_fm->IsEnabled() || strcmp(m_fm->GetType(), "Single") != 0)
 			return true;
 
+		interval = cry::rockets::LaunchInterval(*m_fm);
+		if (interval <= 0.f) return true;
 		auto* controller = pActor->GetMovementController();
 		if (!controller)
 			return true;
@@ -519,7 +522,11 @@ IMPLEMENT_RMI(CWeapon, SvRequestShootEx)
 	bool isLocal = pLocalActor && (pLocalActor->GetChannelId() == pActor->GetChannelId());
 
 	if (!isLocal)
+	{
+		auto* fired = m_fm;
 		NetShootEx(shot.pos, shot.dir, shot.vel, shot.hit, shot.extra, shot.predictionHandle);
+		if (rocket && m_fm == fired) fired->SetNextShotTime(interval);
+	}
 
 	if (!isLocal && shot.seq)
 	{

@@ -43,6 +43,17 @@ namespace cry::rockets
 		return lengthSq >= 0.99f && lengthSq <= 1.01f;
 	}
 
+	// Remote fire-mode replication clears its normal timer. Require server
+	// readiness and retain the configured interval after each accepted shot.
+	template<class FireMode>
+	float LaunchInterval(const FireMode& mode)
+	{
+		const float rate = mode.GetFireRate();
+		if (!Finite(rate) || rate < 0.01f || rate > 60000.f || !mode.CanFire(true))
+			return 0.f;
+		return 60.f / rate;
+	}
+
 	// Only the server's current movement state, fire mode and physics
 	// participate. The request supplies no launch geometry or speed.
 	template<class Vector, class FireMode, class Shot>
