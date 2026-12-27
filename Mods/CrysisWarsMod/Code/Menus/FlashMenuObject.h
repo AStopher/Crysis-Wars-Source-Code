@@ -19,6 +19,7 @@ History:
 #include "IGameFramework.h"
 #include "IInput.h"
 #include "IFlashPlayer.h"
+#include "LoadingAnimation.h"
 #include "ILevelSystem.h"
 #include "IHardwareMouse.h"
 
@@ -272,6 +273,7 @@ private:
 	void MP_ResetProgress	(int iProgress);
 
 	void CloseWaitingScreen();
+	void StopLoadingAnimation();
 	void UpdateLaptop(float fDeltaTime);
 	void UpdateNetwork(float fDeltaTime);
 
@@ -370,6 +372,7 @@ private:
 	string m_sActionMapToCatch;
 	bool m_bColorChanged;
 	bool m_bControllerConnected;
+	cry::loading::LoadingAnimation m_loadingAnimation;
 	bool m_bInLoading;
 	bool m_bLoadingDone;
 	bool m_bTutorialVideo;

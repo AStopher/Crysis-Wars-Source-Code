@@ -11,6 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
     <ProjectGuid>{2EB52047-0A81-4343-B703-DF221CA5CC2A}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>GameDll</RootNamespace>
@@ -186,6 +187,10 @@
     <ClCompile Include="LCD\Pages\PlayerStatus.cpp" />
     <ClCompile Include="Melee.cpp" />
     <ClCompile Include="Menus\CreateGame.cpp" />
+    <ClCompile Include="Menus\ActivityRing.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Menus\LoadingAnimation.cpp" />
     <ClCompile Include="Menus\FlashMenuObject.cpp" />
     <ClCompile Include="Menus\FlashMenuObjectOptions.cpp" />
     <ClCompile Include="Menus\FlashMenuObjectProfiles.cpp" />
@@ -384,6 +389,7 @@
     <ClInclude Include="LCD\Pages\PlayerStatus.h" />
     <ClInclude Include="Melee.h" />
     <ClInclude Include="Menus\CreateGame.h" />
+    <ClInclude Include="Menus\LoadingAnimation.h" />
     <ClInclude Include="Menus\FlashMenuObject.h" />
     <ClInclude Include="Menus\FlashMenuScreen.h" />
     <ClInclude Include="Menus\GameNetworkProfile.h" />

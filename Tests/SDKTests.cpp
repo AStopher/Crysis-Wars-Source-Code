@@ -20,6 +20,7 @@
 #include <ServerMod.h>
 #include <ServerMaps.h>
 #include "../Mods/CrysisWarsMod/Code/CoreStartup.h"
+#include "../Mods/CrysisWarsMod/Code/Menus/LoadingAnimation.h"
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
 
 static_assert(__cplusplus >= 202002L);
@@ -367,6 +368,47 @@ namespace
 		void Shutdown() { framework->order += 'g'; }
 	};
 
+	void TestLoadingAnimation()
+	{
+		using namespace cry::loading;
+		using namespace std::chrono_literals;
+		MovieClock clock;
+		const auto start = MovieClock::Clock::time_point{} + 2h;
+		clock.Reset(start);
+		auto frame = clock.Sample(start);
+		CHECK(frame.delta == 0 && frame.circle == 1 && frame.dots == 1);
+		frame = clock.Sample(start + 33333us);
+		CHECK(frame.circle == 1 && frame.dots == 1);
+		frame = clock.Sample(start + 33334us);
+		CHECK(frame.circle == 2 && frame.dots == 2);
+		// Equal percentage notifications, bursts and long gaps must not change the speed.
+		frame = clock.Sample(start + 800ms);
+		CHECK(frame.circle == 25 && frame.dots == 1 && frame.delta == 0.1f);
+		frame = clock.Sample(start + 800ms);
+		CHECK(frame.circle == 25 && frame.dots == 1 && frame.delta == 0);
+		frame = clock.Sample(start + 790ms);
+		CHECK(frame.circle == 25 && frame.dots == 1 && frame.delta == 0);
+		frame = clock.Sample(start + 2s);
+		CHECK(frame.circle == 1 && frame.dots == 13);
+		frame = clock.Sample(start + 4250ms);
+		CHECK(frame.circle == 8 && frame.dots == 8 && frame.delta == 0.1f);
+
+		MovieClock sparse;
+		sparse.Reset(start);
+		const auto single = sparse.Sample(start + 4250ms);
+		CHECK(single.circle == frame.circle && single.dots == frame.dots);
+		clock.Reset(start + 5s);
+		frame = clock.Sample(start + 5s);
+		CHECK(frame.delta == 0 && frame.circle == 1 && frame.dots == 1);
+
+		CHECK(Percentage(-1, 100) == 0);
+		CHECK(Percentage(25, 0) == 0);
+		CHECK(Percentage(25, -1) == 0);
+		CHECK(Percentage(50, 200) == 25);
+		CHECK(Percentage(865, 865) == 100);
+		CHECK(Percentage(1514, 865) == 100);
+	}
+
 	void TestLauncher()
 	{
 		using namespace cry::launcher;
@@ -454,6 +496,7 @@ int main(int argc, char** argv)
 	TestByteOrder();
 	TestEventData();
 	TestLauncher();
+	TestLoadingAnimation();
 	TestCoreStartup();
 	TestServerSlots();
 	TestServerMod();

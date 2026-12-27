@@ -48,6 +48,10 @@ Use the [server mod guide](Docs/ServerMods.md) to build the example, add C++20 c
 
 For custom maps, use the [map compatibility guide](Docs/MapCompatibility.md) to check a ZIP before installation, query the level catalogue and register a trusted server setup.
 
+## Loading screen
+
+The [map loading animation](Docs/LoadingScreen.md) uses elapsed time for the circle and dots. In windowed mode Windows can continue animating the highlight during long asset reads. The client setting `cl_loadingAnimation` selects the default windowed ring (2), timed Flash only (1) or original progress-driven animation (0). No game package changes are needed.
+
 ## HTTPS map downloads
 
 Set `net_mapDownloadURL` to a direct HTTPS ZIP on the server. Clients need the rebuilt GameDll. See [HTTPS setup and tests](Docs/HttpsMaps.md) for package layout, transfer checks and deployment instructions.

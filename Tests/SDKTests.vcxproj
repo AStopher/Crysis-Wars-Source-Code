@@ -11,6 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
     <ProjectGuid>{D900B227-22DD-4691-80B3-788C7FC5A951}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>SDKTests</RootNamespace>

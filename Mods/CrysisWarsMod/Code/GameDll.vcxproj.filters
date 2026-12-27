@@ -349,6 +349,12 @@
     <ClCompile Include="Menus\CreateGame.cpp">
       <Filter>Menus</Filter>
     </ClCompile>
+    <ClCompile Include="Menus\ActivityRing.cpp">
+      <Filter>Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="Menus\LoadingAnimation.cpp">
+      <Filter>Menus</Filter>
+    </ClCompile>
     <ClCompile Include="Menus\FlashMenuObject.cpp">
       <Filter>Menus</Filter>
     </ClCompile>
@@ -929,6 +935,9 @@
       <Filter>Item Files\Weapon Files\Fire Modes</Filter>
     </ClInclude>
     <ClInclude Include="Menus\CreateGame.h">
+      <Filter>Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="Menus\LoadingAnimation.h">
       <Filter>Menus</Filter>
     </ClInclude>
     <ClInclude Include="Menus\FlashMenuObject.h">

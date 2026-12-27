@@ -170,6 +170,7 @@ void SCVars::InitCVars(IConsole *pConsole)
 	pConsole->RegisterFloat("cl_hitBlur", 0.25f, 0, "blur on hit");
 
 	pConsole->RegisterInt("cl_righthand", 1, 0, "Select right-handed weapon!");
+	pConsole->RegisterInt("cl_loadingAnimation", 2, 0, "Map loading animation. 0 = stock, 1 = timed Flash, 2 = timed Flash with a windowed progress ring.");
 	pConsole->RegisterInt("cl_screeneffects", 1, 0, "Enable player screen effects (depth-of-field, motion blur, ...).");
 	
 	pConsole->Register("cl_debugSwimming", &cl_debugSwimming, 0, VF_CHEAT, "enable swimming debugging");
@@ -649,6 +650,7 @@ void SCVars::ReleaseCVars()
 	pConsole->UnregisterVariable("cl_hitBlur", true);
 
 	pConsole->UnregisterVariable("cl_righthand", true);
+	pConsole->UnregisterVariable("cl_loadingAnimation", true);
 	pConsole->UnregisterVariable("cl_screeneffects", true);
 
 	pConsole->UnregisterVariable("pl_inputAccel", true);

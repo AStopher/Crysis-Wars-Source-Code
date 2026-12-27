@@ -274,6 +274,7 @@ void CFlashMenuObject::StartResolutionCountDown()
 
 void CFlashMenuObject::UpdateRatio()
 {
+	m_loadingAnimation.ViewportChanged();
 	for(int i=0; i<MENUSCREEN_COUNT; i++)
 	{
 		if(m_apFlashMenuScreens[i])
@@ -928,9 +929,10 @@ void CFlashMenuObject::MP_ResetProgress(int iProgress)
 
 void CFlashMenuObject::OnLoadingStart(ILevelInfo *pLevel)
 {
-	m_bInLoading = true;
-
+	StopLoadingAnimation();
 	SAFE_HUD_FUNC(OnLoadingStart(pLevel));
+	if (gEnv->pSystem->IsEditor() || gEnv->pSystem->IsDedicated())
+		return;
 
 	StopVideo();	//stop background video
 	StopTutorialVideo();
@@ -940,25 +942,17 @@ void CFlashMenuObject::OnLoadingStart(ILevelInfo *pLevel)
 		SAFE_HARDWARE_MOUSE_FUNC(IncrementCounter());
 	}
 
-	if(gEnv->pSystem->IsEditor() || gEnv->pSystem->IsDedicated()) return;
-
 	if(m_bLanQuery)
 	{
 		gEnv->pGame->GetIGameFramework()->EndCurrentQuery();
 		m_bLanQuery = false;
 	}
-	if(pLevel)
-	{
-		m_iMaxProgress = pLevel->GetDefaultGameType()->cgfCount;
-	}
-	else
-	{
-		m_iMaxProgress = 100;
-	}
-	//DestroyStartMenu();
+	const auto* gameType = pLevel ? pLevel->GetDefaultGameType() : nullptr;
+	m_iMaxProgress = gameType ? gameType->cgfCount : 100;
 	if(!m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->IsLoaded())
 	{
-		m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Load("Libs/UI/Menus_Loading_MP.gfx");
+		if (!m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Load("Libs/UI/Menus_Loading_MP.gfx"))
+			return;
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->GetFlashPlayer()->SetFSCommandHandler(this);
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Invoke("SetProgress", 0.0f);
 		
@@ -1068,7 +1062,10 @@ void CFlashMenuObject::OnLoadingStart(ILevelInfo *pLevel)
 	m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Invoke("setText",arg,2);
 	m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Invoke("setMapBackground",SFlashVarValue(sImg));
 	m_pCurrentFlashMenuScreen = m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING];
-
+	const auto* animation = gEnv->pConsole->GetCVar("cl_loadingAnimation");
+	m_loadingAnimation.Begin(animation ? animation->GetIVal() : 1);
+	m_bInLoading = true;
+	m_bLoadingDone = false;
 	m_bUpdate = true;
 	m_nBlackGraceFrames = 0; 
 
@@ -1097,8 +1094,15 @@ bool CFlashMenuObject::ShouldIgnoreInGameEvent()
 
 //-----------------------------------------------------------------------------------------------------
 
+void CFlashMenuObject::StopLoadingAnimation()
+{
+	m_bInLoading = false;
+	m_loadingAnimation.Stop();
+}
+
 void CFlashMenuObject::OnLoadingComplete(ILevel *pLevel)
 {
+	StopLoadingAnimation();
 	SAFE_HUD_FUNC(OnLoadingComplete(pLevel));
 
 	if(gEnv->pSystem->IsEditor() || gEnv->pSystem->IsDedicated()) 
@@ -1122,14 +1126,15 @@ void CFlashMenuObject::OnLoadingComplete(ILevel *pLevel)
 		m_bLoadingDone = true;
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Invoke("setLoadingDone");
 	}
-
-	m_bInLoading = false;
 }
 
 //-----------------------------------------------------------------------------------------------------
 
 void CFlashMenuObject::OnLoadingError(ILevelInfo *pLevel, const char *error)
 {
+	StopLoadingAnimation();
+	if (gEnv->pSystem->IsEditor() || gEnv->pSystem->IsDedicated())
+		return;
 	if(m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->IsLoaded())
 	{
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Unload();
@@ -1142,7 +1147,7 @@ void CFlashMenuObject::OnLoadingError(ILevelInfo *pLevel, const char *error)
 
 void CFlashMenuObject::OnLoadingProgress(ILevelInfo *pLevel, int progressAmount)
 {
-	if(m_bIsEndingGameContext || !m_bInLoading)
+	if(m_bIsEndingGameContext || !m_bInLoading || m_bIgnorePendingEvents)
 		return;
 
 	if (pLevel == 0)
@@ -1156,24 +1161,25 @@ void CFlashMenuObject::OnLoadingProgress(ILevelInfo *pLevel, int progressAmount)
 	// TODO: seems that OnLoadingProgress can be called *after* OnLoadingComplete ...
 	if(m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->GetFlashPlayer())
 	{
-		float fProgress = progressAmount / (float) m_iMaxProgress * 100.0f;
+		const float fProgress = cry::loading::Percentage(progressAmount, m_iMaxProgress);
 		m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Invoke("SetProgress", fProgress);
 	}
 
 	const bool bStandAlone = gEnv->pRenderer->EF_Query(EFQ_RecurseLevel) == nullptr;
+	m_bIgnorePendingEvents = true;
 	if (bStandAlone)
 		gEnv->pSystem->RenderBegin();
-	m_bIgnorePendingEvents = true;
-	OnPostUpdate(0.1f);
-	m_bIgnorePendingEvents = false;
+	OnPostUpdate(0.0f);
 	if (bStandAlone)
 		gEnv->pSystem->RenderEnd();
+	m_bIgnorePendingEvents = false;
 }
 
 //-----------------------------------------------------------------------------------------------------
 
 void CFlashMenuObject::ShowMainMenu()
 {
+	StopLoadingAnimation();
 	if(gEnv->pSystem->IsEditor() || gEnv->pSystem->IsDedicated())
     return;
 
@@ -3484,8 +3490,12 @@ void CFlashMenuObject::OnPostUpdate(float fDeltaTime)
 
 		if(m_bExclusiveVideo==false && m_pCurrentFlashMenuScreen && m_pCurrentFlashMenuScreen->IsLoaded())
 		{
-			m_pCurrentFlashMenuScreen->GetFlashPlayer()->Advance(fDeltaTime);
-			m_pCurrentFlashMenuScreen->GetFlashPlayer()->Render();
+			auto* movie = m_pCurrentFlashMenuScreen->GetFlashPlayer();
+			if (m_bInLoading && m_pCurrentFlashMenuScreen == m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING])
+				m_loadingAnimation.Advance(*movie, fDeltaTime);
+			else
+				movie->Advance(fDeltaTime);
+			movie->Render();
 		}
 	}
 	else if (m_nBlackGraceFrames > 0)
@@ -3958,9 +3968,11 @@ void CFlashMenuObject::OnActionEvent(const SActionEvent& event)
 	switch(event.m_event)
 	{
 	case eAE_connectFailed:
+		StopLoadingAnimation();
 		if (m_multiplayerMenu) m_multiplayerMenu->OnUIEvent(SUIEvent(eUIE_connectFailed,event.m_value,event.m_description));
 		break;
 	case eAE_disconnected:
+		StopLoadingAnimation();
 		if (m_multiplayerMenu) m_multiplayerMenu->OnUIEvent(SUIEvent(eUIE_disconnect,event.m_value,event.m_description));
 		//Kirill: setting menu to start state (can not keep it MENUSCREEN_FRONTENDINGAME, bug 46318)
 		//InitStartMenu();
@@ -3988,6 +4000,7 @@ void CFlashMenuObject::OnActionEvent(const SActionEvent& event)
 //		OnLoadingProgress(NULL, event.m_value);
 		break;
 	case eAE_inGame:
+		StopLoadingAnimation();
 		if (!ShouldIgnoreInGameEvent() && m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING] && m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->IsLoaded())
 		{
 			m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Unload();
@@ -4133,6 +4146,7 @@ void CFlashMenuObject::DisplaySubtitles(float fDeltaTime)
 
 void CFlashMenuObject::CloseWaitingScreen()
 {
+	StopLoadingAnimation();
 	if(!gEnv->bMultiplayer)
 	{
     if(m_pMusicSystem)

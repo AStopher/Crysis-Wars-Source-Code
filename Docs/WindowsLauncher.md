@@ -31,6 +31,8 @@ Wait for each process to finish. Look for **WarsLauncher startup check passed** 
 | [Example server mod](ServerMods.md) | Original `CryGame.dll` and `-dedicated -mod ExampleSSM` |
 | [Rebuilt base game](BaseGame.md) | SDK Profile `CryGame.dll` without `-mod` |
 
+The rebuilt client also supports a [loading indicator](LoadingScreen.md) that can continue moving during synchronous asset reads in windowed mode.
+
 Use one route per process. Mod DLLs belong in `Mods\<name>\Bin64`. Rebuild 32-bit mods from source. An x64 process cannot load a 32-bit mod.
 
 ## Why a client can disappear before a window opens

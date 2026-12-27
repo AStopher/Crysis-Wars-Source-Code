@@ -11,6 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
     <ProjectGuid>{20CB6C55-2590-4FA3-A942-F98665D96C94}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>WarsLauncher</RootNamespace>

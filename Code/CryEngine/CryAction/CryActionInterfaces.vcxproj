@@ -11,6 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
     <ProjectGuid>{DE1EF37A-9AC4-42BE-B234-35CB9CEF157F}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>CryActionInterfaces</RootNamespace>
