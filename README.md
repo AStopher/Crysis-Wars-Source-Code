@@ -2,6 +2,8 @@
 
 This branch builds the Crysis Wars game module and exposes the CryAction and CryCommon headers for mod development. The [original SDK snapshot](https://github.com/AStopher/Crysis-Wars-Source-Code/tree/9cfe9fa887f6583b72f3bf1dc3c5609077e44fc6) remains available for comparison.
 
+[Server fair play](Docs/FairPlay.md) covers kick-only enforcement, movement and hit checks, server-controlled LAW rockets, and optional BasicActor comparison for matched builds.
+
 ## Build in Visual Studio
 
 Install Visual Studio with **Desktop development with C++**, the x64 MSVC tools and a Windows 10 or 11 SDK. The solution selects v143 under Visual Studio 2022 and v145 under Visual Studio 2026.

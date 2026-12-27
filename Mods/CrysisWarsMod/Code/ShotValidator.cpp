@@ -71,7 +71,7 @@ void CShotValidator::AddShot(EntityId playerId, EntityId weaponId, uint16 seq, u
 	if (shot.life>0)
 	{
 		TChannelShots::iterator csit=m_shots.find(channelId);
-		assert(csit!=m_shots.end());
+		if (csit == m_shots.end()) return;
 		TShots &shots=csit->second;
 		shots.insert(shot);
 
@@ -136,7 +136,9 @@ bool CShotValidator::ProcessHit(const HitInfo &hitInfo)
 	}
 
 	TChannelHits::iterator chit=m_pendinghits.find(channelId);
-	assert(chit!=m_pendinghits.end());
+	// An actor can outlive its channel while the game holds it for reconnect.
+	if (chit == m_pendinghits.end())
+		return false;
 	THits &hits=chit->second;
 	hits.insert(THits::value_type(shot, THit(hitInfo, now)));
 

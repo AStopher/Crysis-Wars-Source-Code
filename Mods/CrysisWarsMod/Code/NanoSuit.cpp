@@ -23,6 +23,7 @@
 #include "SoundMoods.h"
 #include "WeaponSystem.h"
 #include "OffHand.h"
+#include "ServerFairPlay.h"
 
 #include <ISound.h>
 #include <ISerialize.h>
@@ -1361,8 +1362,14 @@ void CNanoSuit::Serialize(TSerialize ser, unsigned aspects)
 		{
 			uint8 mode = m_currentMode;
 			ser.Value("mode", mode, 'ui3');
-			if(ser.IsReading() && (mode != m_currentMode))
-				SetMode((ENanoMode)mode);
+			if (ser.IsReading() && mode <= NANOMODE_DEFENSE)
+			{
+				if (mode == NANOMODE_CLOAK && fairplay::Enabled() && m_pOwner &&
+					m_pOwner->IsPlayer() && !m_pOwner->IsClient() && !(m_energy > 0))
+					m_pOwner->m_cloakGuard.requested = true;
+				else if (mode != m_currentMode)
+					SetMode(static_cast<ENanoMode>(mode));
+			}
 		}
 		if (aspects&CPlayer::ASPECT_NANO_SUIT_ENERGY)
 		{

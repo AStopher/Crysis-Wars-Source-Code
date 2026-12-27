@@ -16,6 +16,18 @@
 #include "Game.h"
 #include "GameRules.h"
 #include "Single.h"
+#include "RocketAuthority.h"
+#include "ServerFairPlay.h"
+#include "HitValidation.h"
+
+namespace
+{
+	bool IsBallisticMode(const IFireMode* mode)
+	{
+		const auto* ammo = mode ? mode->GetAmmoType() : nullptr;
+		return ammo && cry::rockets::IsBallistic(gEnv->bMultiplayer, ammo->GetName());
+	}
+}
 
 /*
 #define CHECK_OWNER_REQUEST()	\
@@ -267,6 +279,9 @@ void CWeapon::RequestFireMode(int fmId)
 //------------------------------------------------------------------------
 void CWeapon::RequestLock(EntityId id, int partId)
 {
+	if (IsBallisticMode(m_fm))
+		return;
+
 	IActor *pActor=m_pGameFramework->GetClientActor();
 	if (!pActor || pActor->IsClient())
 	{
@@ -384,10 +399,19 @@ IMPLEMENT_RMI(CWeapon, SvRequestShoot)
 {
 	CHECK_OWNER_REQUEST();
 
+	// Server-spawned LAW rounds use the extended request exclusively.
+	if (IsBallisticMode(m_fm))
+		return true;
+
 	bool ok=true;
 	CActor *pActor=GetActorByNetChannel(pNetChannel);
-	if (!pActor || pActor->GetHealth()<=0)
-		ok=false;
+	if (!pActor || pActor->GetHealth()<=0) return true;
+	if (!(fairplay::hits::VectorInRange(params.pos, 65535) && fairplay::hits::VectorInRange(params.dir, 1.01f) &&
+		fairplay::hits::VectorInRange(params.hit, 65535)))
+	{
+		fairplay::Report(*pActor, fairplay::Violation::InvalidWeapon);
+		return true;
+	}
 
 	ok &= !OutOfAmmo(false);
 
@@ -446,33 +470,61 @@ IMPLEMENT_RMI(CWeapon, SvRequestShootEx)
 {
 	CHECK_OWNER_REQUEST();
 
-	bool ok=true;
 	CActor *pActor=GetActorByNetChannel(pNetChannel);
-	if (!pActor || pActor->GetHealth()<=0)
-		ok=false;
+	if (!pActor || pActor->GetHealth()<=0 || OutOfAmmo(false))
+		return true;
 
-	ok &= !OutOfAmmo(false);
-
-	if (ok)
+	SvRequestShootExParams launch;
+	const bool rocket = IsBallisticMode(m_fm);
+	if (rocket)
 	{
-		if (pActor)
-			pActor->GetGameObject()->Pulse('bang');
-		GetGameObject()->Pulse('bang');
+		// A fire request is only a trigger. Never use the remote muzzle,
+		// direction, hit point, velocity, speed or prediction handle.
+		if (GetOwnerActor() != pActor || !IsSelected() ||
+			pActor->GetCurrentItemId() != GetEntityId() || pActor->GetLinkedVehicle() ||
+			m_pGameFramework->GetNetChannel(pActor->GetChannelId()) != pNetChannel ||
+			!m_fm->IsEnabled() || strcmp(m_fm->GetType(), "Single") != 0)
+			return true;
 
-		GetGameObject()->InvokeRMI(CWeapon::ClShoot(), ClShootParams(params.pos+params.dir*5.0f, params.predictionHandle),
-			eRMI_ToOtherClients|eRMI_NoLocalCalls, m_pGameFramework->GetGameChannelId(pNetChannel));
+		auto* controller = pActor->GetMovementController();
+		if (!controller)
+			return true;
+		SMovementState state;
+		controller->GetMovementState(state);
+		if (!cry::rockets::MakeLaunch(pActor->GetEntity()->GetWorldPos(), state.weaponPosition,
+			state.aimDirection, *static_cast<const CSingle*>(m_fm), launch))
+			return true;
 
-		IActor *pLocalActor=m_pGameFramework->GetClientActor();
-		bool isLocal = pLocalActor && (pLocalActor->GetChannelId() == pActor->GetChannelId());
+		// The server handles the explosion. Do not authorize a separate
+		// client hit report or a client-selected range of shot sequences.
+		launch.seq = 0;
+		launch.seqr = 0;
+	}
 
-		if (!isLocal)
-			NetShootEx(params.pos, params.dir, params.vel, params.hit, params.extra, params.predictionHandle);
+	if (!(rocket || (fairplay::hits::VectorInRange(params.pos, 65535) && fairplay::hits::VectorInRange(params.dir, 1.01f) &&
+		fairplay::hits::VectorInRange(params.hit, 65535) && fairplay::hits::VectorInRange(params.vel, 65535) &&
+		fairplay::hits::InRange(params.extra, -65535, 65535))))
+	{
+		fairplay::Report(*pActor, fairplay::Violation::InvalidWeapon);
+		return true;
+	}
+	const auto& shot = rocket ? launch : params;
+	pActor->GetGameObject()->Pulse('bang');
+	GetGameObject()->Pulse('bang');
 
-		if (pActor && !isLocal && params.seq)
-		{
-			if (CGameRules *pGameRules=g_pGame->GetGameRules())
-				pGameRules->ValidateShot(pActor->GetEntityId(), GetEntityId(), params.seq, params.seqr);
-		}
+	GetGameObject()->InvokeRMI(CWeapon::ClShoot(), ClShootParams(shot.pos+shot.dir*5.0f, shot.predictionHandle),
+		eRMI_ToOtherClients|eRMI_NoLocalCalls, m_pGameFramework->GetGameChannelId(pNetChannel));
+
+	IActor *pLocalActor=m_pGameFramework->GetClientActor();
+	bool isLocal = pLocalActor && (pLocalActor->GetChannelId() == pActor->GetChannelId());
+
+	if (!isLocal)
+		NetShootEx(shot.pos, shot.dir, shot.vel, shot.hit, shot.extra, shot.predictionHandle);
+
+	if (!isLocal && shot.seq)
+	{
+		if (CGameRules *pGameRules=g_pGame->GetGameRules())
+			pGameRules->ValidateShot(pActor->GetEntityId(), GetEntityId(), shot.seq, shot.seqr);
 	}
 
 	return true;
@@ -507,6 +559,10 @@ IMPLEMENT_RMI(CWeapon, SvRequestStartMeleeAttack)
 {
 	CHECK_OWNER_REQUEST();
 
+	// NetMeleeAttack otherwise falls back to the current shooting mode.
+	if (IsBallisticMode(m_fm) && (!params.wmelee || !m_melee))
+		return true;
+
 	GetGameObject()->InvokeRMI(CWeapon::ClStartMeleeAttack(), params, eRMI_ToOtherClients | eRMI_NoLocalCalls, 
 		m_pGameFramework->GetGameChannelId(pNetChannel));
 
@@ -533,12 +589,18 @@ IMPLEMENT_RMI(CWeapon, SvRequestMeleeAttack)
 {
 	CHECK_OWNER_REQUEST();
 
-	bool ok=true;
-	CActor *pActor=GetActorByNetChannel(pNetChannel);
-	if (pActor && pActor->GetHealth()<=0)
-		ok=false;
+	// NetMeleeAttack otherwise falls back to the current shooting mode.
+	if (IsBallisticMode(m_fm) && (!params.wmelee || !m_melee))
+		return true;
 
-	if (ok)
+	CActor *pActor=GetActorByNetChannel(pNetChannel);
+	if (!pActor || pActor->GetHealth()<=0) return true;
+	if (!(fairplay::hits::VectorInRange(params.pos, 65535) && fairplay::hits::VectorInRange(params.dir, 1.01f)))
+	{
+		fairplay::Report(*pActor, fairplay::Violation::InvalidWeapon);
+		return true;
+	}
+
 	{
 		GetGameObject()->InvokeRMI(CWeapon::ClMeleeAttack(), ClMeleeAttackParams(params.wmelee, params.pos, params.dir),
 			eRMI_ToOtherClients|eRMI_NoLocalCalls, m_pGameFramework->GetGameChannelId(pNetChannel));
@@ -574,12 +636,14 @@ IMPLEMENT_RMI(CWeapon, SvRequestZoom)
 {
 	CHECK_OWNER_REQUEST();
 
-	bool ok=true;
 	CActor *pActor=GetActorByNetChannel(pNetChannel);
-	if (!pActor || pActor->GetHealth()<=0)
-		ok=false;
+	if (!pActor || pActor->GetHealth()<=0) return true;
+	if (!(fairplay::hits::InRange(params.fov, 0.0f, 10.0f)))
+	{
+		fairplay::Report(*pActor, fairplay::Violation::InvalidWeapon);
+		return true;
+	}
 
-	if (ok)
 	{
 		GetGameObject()->InvokeRMI(CWeapon::ClZoom(), params,
 			eRMI_ToOtherClients|eRMI_NoLocalCalls, m_pGameFramework->GetGameChannelId(pNetChannel));
@@ -613,7 +677,8 @@ IMPLEMENT_RMI(CWeapon, SvRequestFireMode)
 {
 	CHECK_OWNER_REQUEST();
 
-	SetCurrentFireMode(params.id);
+	if (const auto* mode = GetFireMode(params.id); mode && mode->IsEnabled())
+		SetCurrentFireMode(params.id);
 
 	return true;
 }
@@ -621,7 +686,7 @@ IMPLEMENT_RMI(CWeapon, SvRequestFireMode)
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CWeapon, ClSetFireMode)
 {
-	SetCurrentFireMode(params.id);
+	if (GetFireMode(params.id)) SetCurrentFireMode(params.id);
 
 	return true;
 }
@@ -721,6 +786,9 @@ IMPLEMENT_RMI(CWeapon, ClUnlock)
 IMPLEMENT_RMI(CWeapon, SvRequestLock)
 {
 	CHECK_OWNER_REQUEST();
+
+	if (IsBallisticMode(m_fm))
+		return true;
 
 	if (m_fm)
 		m_fm->Lock(params.entityId, params.partId);

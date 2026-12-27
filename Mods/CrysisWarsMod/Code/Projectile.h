@@ -105,7 +105,7 @@ public:
 
 	float GetSpeed() const;
 	inline float GetLifeTime() const { return m_pAmmoParams? m_pAmmoParams->lifetime : 0.0f; }
-	bool IsPredicted() const { return m_pAmmoParams? m_pAmmoParams->predictSpawn != 0 : false; }
+	bool IsPredicted() const { return m_pAmmoParams && m_pAmmoParams->predictSpawn && !IsBallisticRocket(); }
 
 	//IHitListener
 	virtual void OnHit(const HitInfo&);
@@ -120,6 +120,7 @@ public:
 	virtual void InitWithAI( );
 
 protected:
+	bool IsBallisticRocket() const;
 	CWeapon *GetWeapon();
 
 	IEntitySoundProxy *GetSoundProxy();

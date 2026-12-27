@@ -34,6 +34,8 @@ public:
   virtual void Launch(const Vec3 &pos, const Vec3 &dir, const Vec3 &velocity, float speedScale);
   virtual void SetDestination(const Vec3& pos)
 	{
+		if (IsBallisticRocket())
+			return;
 		m_destination = pos;
 		if (!m_destination.IsEquivalent(pos, 0.01f))
 			GetGameObject()->ChangedNetworkState(eEA_GameServerDynamic);
@@ -41,7 +43,8 @@ public:
 
   virtual void SetDestination(EntityId targetId)
 	{
-		m_targetId = targetId;
+		if (!IsBallisticRocket())
+			m_targetId = targetId;
 	}
 
 	virtual void FullSerialize(TSerialize ser);

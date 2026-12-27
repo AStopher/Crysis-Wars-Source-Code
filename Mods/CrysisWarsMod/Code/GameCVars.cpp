@@ -565,7 +565,8 @@ void SCVars::InitCVars(IConsole *pConsole)
 	pConsole->Register("g_proneNotUsableWeapon_FixType", &g_proneNotUsableWeapon_FixType, 1, 0, "Test various fixes for not selecting hurricane while prone");
 	pConsole->Register("g_proneAimAngleRestrict_Enable", &g_proneAimAngleRestrict_Enable, 1, 0, "Test fix for matching aim restrictions between 1st and 3rd person");
 
-  pConsole->Register("sv_voting_timeout", &sv_votingTimeout, 60, 0, "Voting timeout");
+  pConsole->RegisterInt("sv_fairPlay", 1, 0, "Server movement and hit checks with kick-only enforcement (0 disables)");
+	pConsole->Register("sv_voting_timeout", &sv_votingTimeout, 60, 0, "Voting timeout");
   pConsole->Register("sv_voting_cooldown", &sv_votingCooldown, 180, 0, "Voting cooldown");
   pConsole->Register("sv_voting_ratio",&sv_votingRatio, 0.51f, 0, "Part of player's votes needed for successful vote.");
 	pConsole->Register("sv_voting_team_ratio",&sv_votingTeamRatio, 0.67f, 0, "Part of team member's votes needed for successful vote.");
@@ -910,7 +911,8 @@ void SCVars::ReleaseCVars()
   pConsole->UnregisterVariable("g_proneNotUsableWeapon_FixType", true);
 	pConsole->UnregisterVariable("g_proneAimAngleRestrict_Enable", true);
 
-  pConsole->UnregisterVariable("sv_voting_timeout",true);
+  pConsole->UnregisterVariable("sv_fairPlay",true);
+	pConsole->UnregisterVariable("sv_voting_timeout",true);
   pConsole->UnregisterVariable("sv_voting_cooldown",true);
   pConsole->UnregisterVariable("sv_voting_ratio",true);
   pConsole->UnregisterVariable("sv_voting_team_ratio",true);

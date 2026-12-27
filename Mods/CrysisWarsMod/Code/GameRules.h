@@ -30,6 +30,7 @@
 #endif
 #include "Voting.h"
 #include "ShotValidator.h"
+#include "ServerRequestLimits.h"
 
 
 class CActor;
@@ -555,7 +556,7 @@ public:
 		string msg;
 		bool onlyTeam;
 
-		ChatMessageParams() {};
+		ChatMessageParams() : type(0), sourceId(0), targetId(0), onlyTeam(false) {}
 		ChatMessageParams(EChatMessageType _type, EntityId src, EntityId trg, const char *_msg, bool _onlyTeam)
 		: type(_type),
 			sourceId(src),
@@ -623,7 +624,7 @@ public:
 		uint8 nparams;
 		string params[4];
 
-		TextMessageParams() {};
+		TextMessageParams() : type(0), nparams(0) {}
 		TextMessageParams(ETextMessageType _type, const char *_msg)
 		: type(_type),
 			msg(_msg),
@@ -648,8 +649,20 @@ public:
 			ser.Value("message", msg);
 			ser.Value("nparams", nparams, 'ui3');
 
-			for (int i=0;i<nparams; ++i)
-				ser.Value("param", params[i]);
+			// The three-bit count can exceed the four fields in the HUD.
+			// Consume trailing fields to keep the reader aligned. The handler
+			// discards the entire message when the count is invalid.
+			static_assert(sizeof(params)/sizeof(params[0]) == fairplay::limits::MaxTextParams);
+			for (unsigned i=0; i<nparams; ++i)
+			{
+				if (i < fairplay::limits::MaxTextParams)
+					ser.Value("param", params[i]);
+				else if (ser.IsReading() && i < 7)
+				{
+					string ignored;
+					ser.Value("param", ignored);
+				}
+			}
 		}
 
 		bool AddParam(const char *param)

@@ -14,6 +14,7 @@
 #include "ScriptBind_GameRules.h"
 #include "ServerMapSupport.h"
 #include "GameRules.h"
+#include "ServerFairPlay.h"
 #include "Game.h"
 #include "GameCVars.h"
 #include "Actor.h"
@@ -119,6 +120,7 @@ CGameRules::~CGameRules()
 //------------------------------------------------------------------------
 bool CGameRules::Init( IGameObject * pGameObject )
 {
+	fairplay::Reset();
 	SetGameObject(pGameObject);
 
 	if (!GetGameObject()->BindToNetwork())
@@ -345,6 +347,7 @@ void CGameRules::Update( SEntityUpdateContext& ctx, int updateSlot )
 	if (server)
   {
     ProcessQueuedExplosions();
+		fairplay::Update(*m_pGameFramework);
 		UpdateEntitySchedules(ctx.fFrameTime);
 
 		if (m_pShotValidator)
@@ -646,6 +649,7 @@ void CGameRules::OnClientDisconnect(int channelId, EDisconnectionCause cause, co
 #endif
 	if (m_pShotValidator)
 		m_pShotValidator->Disconnected(channelId);
+	fairplay::Forget(channelId);
 
 	CActor *pActor=GetActorByChannelId(channelId);
 	//assert(pActor);
@@ -3159,7 +3163,8 @@ void CGameRules::ChatLog(EChatMessageType type, EntityId sourceId, EntityId targ
 			if(!(gEnv->bServer && gEnv->pSystem->IsDedicated()) && pClientActor && teamId != GetTeam(pClientActor->GetEntityId()))
 				return;
 			targetName = tempBuffer;
-			sprintf(tempBuffer, "Team %s", GetTeamName(teamId));
+			const char* team = GetTeamName(teamId);
+			_snprintf_s(tempBuffer, sizeof(tempBuffer), _TRUNCATE, "Team %s", team ? team : "");
 		}
 		else
 		{

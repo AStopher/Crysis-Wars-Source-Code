@@ -14,6 +14,7 @@ History:
 #include "Game.h"
 #include "GameCVars.h"
 #include "Projectile.h"
+#include "RocketAuthority.h"
 #include "Bullet.h"
 #include "WeaponSystem.h"
 #include "ISerialize.h"
@@ -197,6 +198,10 @@ bool CProjectile::NetSerialize(TSerialize ser, EEntityAspects aspect, uint8 prof
 {
 	if (aspect == eEA_Physics)
 	{
+		// Rocket physics snapshots only travel from the server to players.
+		if (gEnv->bServer && ser.IsReading() && IsBallisticRocket() && !IsDemoPlayback())
+			return false;
+
 		pe_type type = PE_NONE;
 		switch (profile)
 		{
@@ -242,6 +247,12 @@ bool CProjectile::NetSerialize(TSerialize ser, EEntityAspects aspect, uint8 prof
 }
 
 //------------------------------------------------------------------------
+bool CProjectile::IsBallisticRocket() const
+{
+	return m_pAmmoParams && m_pAmmoParams->pEntityClass &&
+		cry::rockets::IsBallistic(gEnv->bMultiplayer, m_pAmmoParams->pEntityClass->GetName());
+}
+
 bool CProjectile::Init(IGameObject *pGameObject)
 {
 	SetGameObject(pGameObject);
@@ -254,7 +265,7 @@ bool CProjectile::Init(IGameObject *pGameObject)
 	m_pAmmoParams = g_pGame->GetWeaponSystem()->GetAmmoParams(GetEntity()->GetClass());
 
 	if (0 == (GetEntity()->GetFlags() & (ENTITY_FLAG_CLIENT_ONLY | ENTITY_FLAG_SERVER_ONLY)))
-		if (!m_pAmmoParams->predictSpawn)
+		if (!IsPredicted())
 			if (!GetGameObject()->BindToNetwork())
 				return false;
 
@@ -1318,7 +1329,12 @@ void CProjectile::GetMemoryStatistics(ICrySizer *s)
 
 void CProjectile::PostRemoteSpawn()
 {
-	Launch(m_initial_pos, m_initial_vel, m_initial_dir);
+	// Remote LAW copies start from the replicated heading and inherited
+	// velocity in the same order as Launch. Keep legacy projectile behavior.
+	if (IsBallisticRocket())
+		Launch(m_initial_pos, m_initial_dir, m_initial_vel);
+	else
+		Launch(m_initial_pos, m_initial_vel, m_initial_dir);
 }
 
 //------------------------------------------------------------------------

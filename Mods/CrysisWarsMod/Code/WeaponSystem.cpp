@@ -24,6 +24,7 @@ History:
 #include "Rock.h"
 #include "Rocket.h"
 #include "HomingMissile.h"
+#include "RocketAuthority.h"
 #include "TacBullet.h"
 #include "TagBullet.h"
 #include "AVMine.h"
@@ -308,6 +309,11 @@ CProjectile *CWeaponSystem::SpawnAmmo(IEntityClass* pAmmoType, bool isRemote)
 	bool isServer=gEnv->bServer;
 	bool isClient=gEnv->bClient;
 
+	// The stock rocket XML enables client prediction. Spawn only the
+	// server entity, even when ammo was cached before entering multiplayer.
+	if ((!isServer || IsDemoPlayback()) && cry::rockets::IsBallistic(gEnv->bMultiplayer, pAmmoType->GetName()))
+		return nullptr;
+
 	if ( pAmmoParams->serverSpawn && (!isServer || IsDemoPlayback()) )
 	{
 		if (!pAmmoParams->predictSpawn || isRemote)
@@ -341,7 +347,7 @@ bool CWeaponSystem::IsServerSpawn(IEntityClass* pAmmoType) const
 		return false;
 
 	if (const SAmmoParams *pAmmoParams=GetAmmoParams(pAmmoType))
-		return pAmmoParams->serverSpawn!=0;
+		return pAmmoParams->serverSpawn != 0 || cry::rockets::IsBallistic(gEnv->bMultiplayer, pAmmoType->GetName());
 	return false;
 }
 

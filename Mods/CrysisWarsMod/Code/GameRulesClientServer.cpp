@@ -32,6 +32,7 @@ History:
 #include "SoundMoods.h"
 #include "IWorldQuery.h"
 #include "ShotValidator.h"
+#include "ServerHitValidation.h"
 
 #include <StlUtils.h>
 
@@ -731,20 +732,51 @@ void CGameRules::ProcessExplosionMaterialFX(const ExplosionInfo &explosionInfo)
 //------------------------------------------------------------------------
 // RMI
 //------------------------------------------------------------------------
+namespace
+{
+	// Resolve the sender from CryNetwork. A dead player can chat or choose a
+	// team, so the live-shooter check used for hits is intentionally separate.
+	CActor* RequestActor(IGameFramework& fw, INetChannel* channel)
+	{
+		if (!channel || channel->GetChannelConnectionState() == eCCS_Disconnecting) return nullptr;
+		const uint16 id = fw.GetGameChannelId(channel);
+		if (!id || fw.GetNetChannel(id) != channel) return nullptr;
+		auto* actor = fw.GetIActorSystem()->GetActorByChannelId(id);
+		if (!actor || actor->GetChannelId() != id || !actor->IsPlayer()) return nullptr;
+		return static_cast<CActor*>(actor);
+	}
+
+	bool ValidRequest(CActor* actor, bool valid)
+	{
+		if (actor && !valid)
+			fairplay::Report(*actor, fairplay::Violation::InvalidRequest);
+		return actor && valid;
+	}
+
+	bool PlainField(const string& field, size_t limit)
+	{
+		return fairplay::limits::Plain({field.c_str(), field.size()}, limit);
+	}
+
+	bool ChatType(int type)
+	{
+		return type == eChatToTeam || type == eChatToAll || type == eChatToTarget;
+	}
+}
+
 IMPLEMENT_RMI(CGameRules, SvRequestRename)
 {
-	CActor *pActor = GetActorByEntityId(params.entityId);
-	if (!pActor)
-		return true;
-
-	RenamePlayer(pActor, params.name.c_str());
-
+	auto* actor = RequestActor(*m_pGameFramework, pNetChannel);
+	if (!ValidRequest(actor, actor && actor->GetEntityId() == params.entityId &&
+		PlainField(params.name, fairplay::limits::MaxNameRequest))) return true;
+	RenamePlayer(actor, params.name.c_str());
 	return true;
 }
 
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CGameRules, ClRenameEntity)
 {
+	if (!PlainField(params.name, fairplay::limits::MaxNameRequest)) return true;
 	IEntity *pEntity=gEnv->pEntitySystem->GetEntity(params.entityId);
 	if (pEntity)
 	{
@@ -772,14 +804,19 @@ IMPLEMENT_RMI(CGameRules, ClRenameEntity)
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CGameRules, SvRequestChatMessage)
 {
-	SendChatMessage((EChatMessageType)params.type, params.sourceId, params.targetId, params.msg.c_str());
-
+	auto* actor = RequestActor(*m_pGameFramework, pNetChannel);
+	if (!ValidRequest(actor, actor && actor->GetEntityId() == params.sourceId && ChatType(params.type) &&
+		PlainField(params.msg, fairplay::limits::MaxChat))) return true;
+	const EntityId target = params.type == eChatToTarget ? params.targetId : 0;
+	if (params.type == eChatToTarget && !GetActorByEntityId(target)) return true;
+	SendChatMessage(static_cast<EChatMessageType>(params.type), actor->GetEntityId(), target, params.msg.c_str());
 	return true;
 }
 
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CGameRules, ClChatMessage)
 {
+	if (!ChatType(params.type) || !PlainField(params.msg, fairplay::limits::MaxTextField)) return true;
 	OnChatMessage((EChatMessageType)params.type, params.sourceId, params.targetId, params.msg.c_str(), params.onlyTeam);
 
 	return true;
@@ -798,8 +835,10 @@ IMPLEMENT_RMI(CGameRules, ClForbiddenAreaWarning)
 
 IMPLEMENT_RMI(CGameRules, SvRequestRadioMessage)
 {
-	SendRadioMessage(params.sourceId,params.msg);
-
+	auto* actor = RequestActor(*m_pGameFramework, pNetChannel);
+	if (!ValidRequest(actor, actor && actor->GetEntityId() == params.sourceId &&
+		fairplay::limits::ValidRadio(params.msg, CRadio::RADIO_MESSAGE_NUM))) return true;
+	SendRadioMessage(actor->GetEntityId(), params.msg);
 	return true;
 }
 
@@ -807,6 +846,7 @@ IMPLEMENT_RMI(CGameRules, SvRequestRadioMessage)
 
 IMPLEMENT_RMI(CGameRules, ClRadioMessage)
 {
+	if (!fairplay::limits::ValidRadio(params.msg, CRadio::RADIO_MESSAGE_NUM)) return true;
 	OnRadioMessage(params.sourceId,params.msg);
 	return true;
 }
@@ -814,24 +854,20 @@ IMPLEMENT_RMI(CGameRules, ClRadioMessage)
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CGameRules, SvRequestChangeTeam)
 {
-	CActor *pActor = GetActorByEntityId(params.entityId);
-	if (!pActor)
-		return true;
-
-	ChangeTeam(pActor, params.teamId);
-
+	auto* actor = RequestActor(*m_pGameFramework, pNetChannel);
+	if (!ValidRequest(actor, actor && actor->GetEntityId() == params.entityId)) return true;
+	if (params.teamId == 0 || GetTeamName(params.teamId)) ChangeTeam(actor, params.teamId);
 	return true;
 }
 
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CGameRules, SvRequestSpectatorMode)
 {
-	CActor *pActor = GetActorByEntityId(params.entityId);
-	if (!pActor)
-		return true;
-
-	ChangeSpectatorMode(pActor, params.mode, params.targetId, params.resetAll);
-
+	auto* actor = RequestActor(*m_pGameFramework, pNetChannel);
+	if (!ValidRequest(actor, actor && actor->GetEntityId() == params.entityId &&
+		params.mode <= CActor::eASM_LastMPMode)) return true;
+	if (params.mode == CActor::eASM_Follow && params.targetId && !GetActorByEntityId(params.targetId)) return true;
+	ChangeSpectatorMode(actor, params.mode, params.targetId, params.resetAll);
 	return true;
 }
 
@@ -900,6 +936,16 @@ IMPLEMENT_RMI(CGameRules, ClSetTeam)
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CGameRules, ClTextMessage)
 {
+	using namespace fairplay::limits;
+	if (params.type > eTextMessageBig || !ValidTextCount(params.nparams) ||
+		params.msg.size() > MaxTextField) return true;
+	size_t used = params.msg.size();
+	for (unsigned i = 0; i < params.nparams; ++i)
+	{
+		const size_t bytes = params.params[i].size();
+		if (!Fits(used, bytes) || bytes > MaxTextField) return true;
+		used += bytes;
+	}
 	OnTextMessage((ETextMessageType)params.type, params.msg.c_str(), 
 		params.params[0].empty()?0:params.params[0].c_str(),
 		params.params[1].empty()?0:params.params[1].c_str(),
@@ -913,37 +959,33 @@ IMPLEMENT_RMI(CGameRules, ClTextMessage)
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CGameRules, SvRequestSimpleHit)
 {
- 	int channelId=m_pGameFramework->GetGameChannelId(pNetChannel);
- 	IActor *pActor=m_pGameFramework->GetIActorSystem()->GetActorByChannelId(channelId);
-	if(!pActor)
+	using namespace fairplay::hits;
+	auto* actor = Sender(*m_pGameFramework, pNetChannel);
+	if (!actor) return true;
+	if (!ValidSimpleHit(params.type, params.value))
+	{
+		fairplay::Report(*actor, fairplay::Violation::InvalidHit);
 		return true;
+	}
+	if (params.shooterId != actor->GetEntityId() || !params.targetId ||
+		!m_pEntitySystem->GetEntity(params.targetId)) return true;
 
-	// discarding hits that arrived when the client was already dead
-	if (pActor->GetHealth()<=0)
-		return true;
-
-	ServerSimpleHit(params);
-
+	auto* items = m_pGameFramework->GetIItemSystem();
+	auto* item = items->GetItem(params.weaponId);
+	if (item && item->GetOwnerId() == params.shooterId && SupportsSimpleHit(*items, *item, params.type))
+		ServerSimpleHit(params);
 	return true;
 }
 
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CGameRules, SvRequestHit)
 {
+	auto* actor = fairplay::hits::Sender(*m_pGameFramework, pNetChannel);
+	if (!actor || !fairplay::hits::Accept(*m_pGameFramework, *pNetChannel, *actor, params)) return true;
+
 	HitInfo info(params);
-	info.remote=true;
-
- 	int channelId=m_pGameFramework->GetGameChannelId(pNetChannel);
- 	IActor *pActor=m_pGameFramework->GetIActorSystem()->GetActorByChannelId(channelId);
-	if(!pActor)
-		return true;
-
-	// discarding hits that arrived when the client was already dead
-	if (pActor->GetHealth()<=0)
-		return true;
-
+	info.remote = true;
 	ServerHit(info);
-
 	return true;
 }
 
@@ -1161,30 +1203,38 @@ IMPLEMENT_RMI(CGameRules, ClDamageIndicator)
 
 IMPLEMENT_RMI(CGameRules, SvVote)
 {
-	CActor* pActor = GetActorByChannelId(m_pGameFramework->GetGameChannelId(pNetChannel));
-	if(pActor)
-		Vote(pActor, true);
+	if (auto* actor = RequestActor(*m_pGameFramework, pNetChannel)) Vote(actor, true);
 	return true;
 }
 
 IMPLEMENT_RMI(CGameRules, SvVoteNo)
 {
-	CActor* pActor = GetActorByChannelId(m_pGameFramework->GetGameChannelId(pNetChannel));
-	if(pActor)
-		Vote(pActor, false);
+	if (auto* actor = RequestActor(*m_pGameFramework, pNetChannel)) Vote(actor, false);
 	return true;
 }
 
 IMPLEMENT_RMI(CGameRules, SvStartVoting)
 {
-  CActor* pActor = GetActorByChannelId(m_pGameFramework->GetGameChannelId(pNetChannel));
-  if(pActor)
-    StartVoting(pActor,params.vote_type,params.entityId,params.param);
-  return true;
+	auto* actor = RequestActor(*m_pGameFramework, pNetChannel);
+	if (!actor) return true;
+	// Only the two votes offered by the shipped client are remote operations.
+	// Console commands and arbitrary map names remain server-side operations.
+	if (params.vote_type == eVS_nextMap)
+		StartVoting(actor, eVS_nextMap, 0, "");
+	else if (params.vote_type == eVS_kick)
+	{
+		auto* target = GetActorByEntityId(params.entityId);
+		if (target && target->IsPlayer() && target->GetEntity())
+			StartVoting(actor, eVS_kick, params.entityId, target->GetEntity()->GetName());
+	}
+	else
+		fairplay::Report(*actor, fairplay::Violation::InvalidRequest);
+	return true;
 }
 
 IMPLEMENT_RMI(CGameRules, ClVotingStatus)
 {
+	if (params.description.size() > fairplay::limits::MaxTextField) return true;
 	SAFE_HUD_FUNC(SetVotingState(params.state,params.timeout,params.entityId,params.description));
   return true;
 }

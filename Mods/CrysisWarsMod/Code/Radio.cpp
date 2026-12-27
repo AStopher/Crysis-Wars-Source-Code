@@ -310,14 +310,15 @@ bool CRadio::OnInputEvent( const SInputEvent &event )
 
 void CRadio::OnRadioMessage(int id, EntityId fromId)
 {
+	if (id < 0 || id >= RADIO_MESSAGE_NUM) return;
 	int groupId=id/RADIO_GROUP_SIZE;
 	int keyId=id%RADIO_GROUP_SIZE;
 
-	char *pSoundName,*pSoundText;
+	char *pSoundName=nullptr,*pSoundText=nullptr;
 	int variations = 1;
 	bool result=GetRadioSoundName(m_pGameRules,m_TeamName,groupId+1,keyId+1,&pSoundName,&pSoundText, &variations);
 
-	assert(result);
+	if (!result || !pSoundName || !pSoundText || variations < 1) return;
 
 	if(g_pGame->GetGameRules() && g_pGame->GetHUD())
 	{		

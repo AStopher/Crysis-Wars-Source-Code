@@ -59,6 +59,7 @@
       <PrecompiledHeaderFile>StdAfx.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>GAMEDLL_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(BasicActorSync)' == 'true'">WARS_BASIC_ACTOR_SYNC_V1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ResourceCompile>
       <PreprocessorDefinitions Condition="'$(Configuration)' == 'Debug'">_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -124,6 +125,7 @@
     <ClCompile Include="CoreStartup.cpp" Condition="'$(BaseGame)' == 'true'" />
     <ClCompile Include="GameFactory.cpp" />
     <ClCompile Include="GameRules.cpp" />
+    <ClCompile Include="ServerFairPlay.cpp" />
     <ClCompile Include="ServerMapSupport.cpp" />
     <ClCompile Include="ServerModBindings.cpp">
       <ExcludedFromBuild Condition="'$(ServerModProps)' == ''">true</ExcludedFromBuild>
@@ -332,6 +334,12 @@
     <ClInclude Include="Game.h" />
     <ClInclude Include="GameActions.h" />
     <ClInclude Include="GameCVars.h" />
+    <ClInclude Include="ServerFairPlay.h" />
+    <ClInclude Include="ServerRequestLimits.h" />
+    <ClInclude Include="ServerMovementGuard.h" />
+    <ClInclude Include="ServerHitValidation.h" />
+    <ClInclude Include="HitValidation.h" />
+    <ClInclude Include="RocketAuthority.h" />
     <ClInclude Include="ServerSlots.h" />
     <ClInclude Include="CoreStartup.h" />
     <ClInclude Include="GameFactory.h" />

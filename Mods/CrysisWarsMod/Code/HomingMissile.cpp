@@ -51,6 +51,11 @@ bool CHomingMissile::Init(IGameObject *pGameObject)
 {
 	if (CRocket::Init(pGameObject))
 	{
+		// Ordinary multiplayer rockets retain the same registered extension
+		// and wire format, but never enable the XML guidance modes.
+		if (IsBallisticRocket())
+			return true;
+
 		m_cruiseAltitude = GetParam("cruise_altitude", m_cruiseAltitude);
 
 		m_accel = GetParam("accel", m_accel);
@@ -92,6 +97,9 @@ void CHomingMissile::Update(SEntityUpdateContext &ctx, int updateSlot)
 	FUNCTION_PROFILER(GetISystem(), PROFILE_GAME);
 
   CRocket::Update(ctx, updateSlot);
+
+  if (IsBallisticRocket())
+    return;
 
   // update destination if required
   if (!m_cruise)
@@ -509,7 +517,10 @@ bool CHomingMissile::NetSerialize(TSerialize ser, EEntityAspects aspect, uint8 p
 //------------------------------------------------------------------------
 IMPLEMENT_RMI(CHomingMissile, SvRequestDestination)
 {
-	SetDestination(params.pt);
+	// Older clients may still send crosshair updates. They have no
+	// authority over a LAW projectile and are harmless to ignore.
+	if (!IsBallisticRocket())
+		SetDestination(params.pt);
 
 	return true;
 }

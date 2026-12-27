@@ -22,6 +22,7 @@
 
 #include "Actor.h"
 #include "NanoSuit.h"
+#include "ServerMovementGuard.h"
 #include <IActionMapManager.h>
 #include "Network/NetActionSync.h"
 #include "GameCVars.h"
@@ -282,6 +283,7 @@ class CPlayer :
 	friend class CPlayerInput;
 	friend class CPlayerView;
 	friend class CNetPlayerInput;
+	friend class CNanoSuit;
 
 public:
 
@@ -498,6 +500,23 @@ public:
 	DECLARE_SERVER_RMI_NOATTACH_FAST(SvRequestJump, JumpParams, eNRT_ReliableUnordered);
 	DECLARE_SERVER_RMI_PREATTACH(SvRequestParachute, NoParams, eNRT_ReliableOrdered);
 	DECLARE_CLIENT_RMI_PREATTACH(ClParachute, NoParams, eNRT_ReliableOrdered);
+
+#ifdef WARS_BASIC_ACTOR_SYNC_V1
+	struct BasicActorParams
+	{
+		uint8 version = 1;
+		server_motion::Settings settings;
+		void SerializeWith(TSerialize ser)
+		{
+			ser.Value("version", version);
+			ser.Value("mass", settings.mass);
+			ser.Value("livingMass", settings.livingMass);
+			ser.Value("gravity", settings.gravity);
+			ser.Value("multiplier", settings.multiplier);
+		}
+	};
+	DECLARE_SERVER_RMI_NOATTACH(SvBasicActorV1, BasicActorParams, eNRT_UnreliableUnordered);
+#endif
 
 	//set/get actor status
 	virtual void SetStats(SmartScriptTable &rTable);
@@ -863,6 +882,16 @@ protected:
 public:
 	IDebugHistoryManager* m_pDebugHistoryManager;
 	void DebugGraph_AddValue(const char* id, float value) const;
+
+private:
+	void CheckServerMovement(float dt);
+	server_motion::Guard m_movementGuard;
+	server_motion::CloakGuard m_cloakGuard;
+#ifdef WARS_BASIC_ACTOR_SYNC_V1
+	void SendBasicActorSettings();
+	float m_nextBasicActorSample = 0;
+	bool m_settingsMismatchLogged = false;
+#endif
 
 };
 

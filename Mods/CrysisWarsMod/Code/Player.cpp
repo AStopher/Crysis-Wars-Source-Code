@@ -68,6 +68,7 @@ History:
 
 #include "Binocular.h"
 #include "SoundMoods.h"
+#include "ServerFairPlay.h"
 
 // enable this to check nan's on position updates... useful for debugging some weird crashes
 #define ENABLE_NAN_CHECK
@@ -707,6 +708,172 @@ void CPlayer::UpdateFirstPersonEffects(float frameTime)
 	m_bUnderwater = (m_stats.headUnderWaterTimer > 0.0f);
 }
 
+namespace
+{
+	bool ReadBasicActor(IEntity& entity, server_motion::Settings& values)
+	{
+		// Use this actor's server-side table so map and SSM overrides apply.
+		IScriptTable* actor = entity.GetScriptTable();
+		SmartScriptTable physics, living, properties;
+		if (!actor || !actor->GetValue("physicsParams", physics) ||
+			!physics->GetValue("Living", living) || !physics->GetValue("mass", values.mass) ||
+			!living->GetValue("mass", values.livingMass) || !living->GetValue("gravity", values.gravity))
+			return false;
+		if (actor->GetValue("Properties", properties))
+			properties->GetValue("physicMassMult", values.multiplier);
+		return values.Valid();
+	}
+
+	bool PlayerSolidAt(const Vec3& point, float radius, int types)
+	{
+		primitives::sphere sphere;
+		sphere.center = point;
+		sphere.r = radius;
+		return gEnv->pPhysicalWorld->PrimitiveWorldIntersection(sphere.type, &sphere,
+			ZERO, types, nullptr, 0, geom_colltype_player) > 0;
+	}
+}
+
+#ifdef WARS_BASIC_ACTOR_SYNC_V1
+// Compile only into matched clients and servers. Never change a stock aspect
+// or use client-provided settings as the server's movement policy.
+void CPlayer::SendBasicActorSettings()
+{
+	INetChannel* channel = m_pGameFramework->GetClientChannel();
+	if (!channel || channel->GetContextViewState() != eCVS_InGame ||
+		m_pGameFramework->GetClientActor() != this)
+		return;
+	const float now = gEnv->pTimer->GetAsyncTime().GetSeconds();
+	if (now < m_nextBasicActorSample)
+		return;
+	m_nextBasicActorSample = now + 5.0f;
+	BasicActorParams report;
+	if (ReadBasicActor(*GetEntity(), report.settings))
+		GetGameObject()->InvokeRMI(SvBasicActorV1(), report, eRMI_ToServer);
+}
+
+IMPLEMENT_RMI(CPlayer, SvBasicActorV1)
+{
+	if (!fairplay::Enabled() || !pNetChannel || IsClient() || !IsPlayer() || !GetChannelId() ||
+		pNetChannel->IsLocal() || pNetChannel->IsFakeChannel() ||
+		pNetChannel->GetContextViewState() != eCVS_InGame ||
+		m_pGameFramework->GetNetChannel(GetChannelId()) != pNetChannel ||
+		m_pGameFramework->GetGameChannelId(pNetChannel) != GetChannelId())
+		return true;
+	const float now = gEnv->pTimer->GetAsyncTime().GetSeconds();
+	if (now < m_nextBasicActorSample)
+		return true;
+	m_nextBasicActorSample = now + 2.0f;
+	if (params.version != 1 || !params.settings.Valid())
+		return true;
+	server_motion::Settings expected;
+	if (!ReadBasicActor(*GetEntity(), expected))
+		return true;
+
+	// A modified client can fabricate any response. Keep this diagnostic
+	// separate from punishment and never echo untrusted values in a log.
+	if (!expected.Matches(params.settings) && !m_settingsMismatchLogged)
+	{
+		m_settingsMismatchLogged = true;
+		CryLogAlways("BasicActor settings differ on channel %d. Check the SDK and map versions.", int(GetChannelId()));
+	}
+	return true;
+}
+#endif
+
+void CPlayer::CheckServerMovement(float dt)
+{
+	INetChannel* channel = fairplay::Enabled() && GetChannelId() ?
+		m_pGameFramework->GetNetChannel(GetChannelId()) : nullptr;
+	if (!channel || channel->IsLocal() || channel->IsFakeChannel() ||
+		channel->GetContextViewState() != eCVS_InGame || m_sufferingHighLatency ||
+		m_stats.spectatorMode || m_stats.isRagDoll || IsFrozen() || GetHealth() <= 0)
+	{
+		m_movementGuard.Reset();
+		m_cloakGuard = {};
+		return;
+	}
+
+	const bool empty = m_pNanoSuit && m_pNanoSuit->IsActive() &&
+		!(m_pNanoSuit->GetSuitEnergy() > 0);
+	// SNanoCloak normally exits only for the local owner. Enforce depletion
+	// on the server too, even when no further client input is received.
+	if (empty && m_pNanoSuit->GetCloak()->IsActive())
+		m_pNanoSuit->SetMode(NANOMODE_DEFENSE, true, true);
+	if (m_cloakGuard.Tick(dt, empty))
+	{
+		fairplay::Report(*this, fairplay::Violation::Cloak);
+		return;
+	}
+
+	// These states intentionally change collision response, gravity, or
+	// movement ownership. Server-enabled fly mode is not evidence of a hack.
+	if (m_stats.flyMode || InZeroG() || GravityBootsOn() || m_stats.isOnLadder ||
+		m_stats.isExitingLadder || IsSwimming() || m_stats.inWaterTimer > 0 ||
+		m_stats.inFreefall || m_openingParachute || GetLinkedEntity() || GetLinkedVehicle() ||
+		m_stats.isGrabbed || m_stats.isStandingUp || m_stats.animationControlled ||
+		m_stagingParams.bActive || m_stats.wasStuck || m_stats.stuckTimeout > 0 ||
+		!gEnv->pPhysicalWorld)
+	{
+		m_movementGuard.Reset();
+		return;
+	}
+	if (!m_movementGuard.Due(dt))
+		return;
+
+	IPhysicalEntity* body = GetEntity()->GetPhysics();
+	pe_player_dynamics dynamics;
+	pe_player_dimensions dimensions;
+	pe_status_living living;
+	server_motion::Settings expected;
+	if (!body || body->GetType() != PE_LIVING || !body->GetParams(&dynamics) ||
+		!dynamics.bActive || dynamics.bSwimming || !body->GetParams(&dimensions) ||
+		!body->GetStatus(&living) || living.bStuck || living.bSquashed || living.bOnStairs ||
+		// Standing on a moving vehicle is supported even without a seat link.
+		(!living.bFlying && !living.velGround.IsZero(0.5f)) ||
+		living.timeSinceStanceChange < 0.5f || !ReadBasicActor(*GetEntity(), expected))
+	{
+		m_movementGuard.Reset();
+		return;
+	}
+
+	const Vec3 position = GetEntity()->GetWorldPos();
+	const Vec3 center = position + Vec3(0,0,dimensions.heightCollider - dimensions.heightPivot);
+	if (!center.IsValid() || !dynamics.gravity.IsValid() || !living.vel.IsValid())
+	{
+		m_movementGuard.Reset();
+		return;
+	}
+
+	// Exclude directional gravity streams and custom local gravity volumes.
+	Vec3 areaGravity(ZERO);
+	pe_params_buoyancy water;
+	if (gEnv->pPhysicalWorld->CheckAreas(center, areaGravity, &water) &&
+		(!areaGravity.IsValid() || !areaGravity.IsEquivalent(Vec3(0,0,-expected.gravity), 0.5f)))
+	{
+		m_movementGuard.Reset();
+		return;
+	}
+	const bool airborne = living.bFlying && m_stats.inAir > 0.0f;
+	const bool nearSurface = airborne && PlayerSolidAt(center, 1.35f,
+		ent_static | ent_terrain | ent_rigid | ent_sleeping_rigid);
+	const Vec3 height(0,0,0.12f);
+	const bool embedded = dimensions.sizeCollider.z > 0.2f &&
+		PlayerSolidAt(center + height, 0.075f, ent_static) &&
+		PlayerSolidAt(center - height, 0.075f, ent_static);
+
+	const auto result = m_movementGuard.Observe({position.x, position.y, position.z,
+		living.vel.z, dynamics.gravity.len(), dynamics.mass, airborne ? m_stats.inAir : 0.0f,
+		nearSurface, embedded}, expected);
+	switch (result)
+	{
+	case server_motion::Finding::Flight: fairplay::Report(*this, fairplay::Violation::Flight); break;
+	case server_motion::Finding::InsideWall: fairplay::Report(*this, fairplay::Violation::InsideWall); break;
+	case server_motion::Finding::Physics: fairplay::Report(*this, fairplay::Violation::Physics); break;
+	default: break;
+	}
+}
+
 void CPlayer::Update(SEntityUpdateContext& ctx, int updateSlot)
 {
 	FUNCTION_PROFILER(GetISystem(), PROFILE_GAME);
@@ -717,7 +884,11 @@ void CPlayer::Update(SEntityUpdateContext& ctx, int updateSlot)
 
 	IEntity* pEnt = GetEntity();
 	if (pEnt->IsHidden() && !(GetEntity()->GetFlags() & ENTITY_FLAG_UPDATE_HIDDEN))
+	{
+		m_movementGuard.Reset();
+		m_cloakGuard = {};
 		return;
+	}
 
 	if (gEnv->bServer && !IsClient() && IsPlayer())
 	{
@@ -935,6 +1106,11 @@ void CPlayer::Update(SEntityUpdateContext& ctx, int updateSlot)
 		//gEnv->pRenderer->GetIRenderAuxGeom()->DrawSphere(camPos, 0.05f, ColorB(0,255,0,255) );
 	}
 
+#ifdef WARS_BASIC_ACTOR_SYNC_V1
+	if (client && gEnv->bMultiplayer && !gEnv->bServer)
+		SendBasicActorSettings();
+#endif
+
 	// need to create this even when player is dead, otherwise spectators don't see tank turrets rotate etc until they spawn in.
 	if (client)
 		GetGameObject()->AttachDistanceChecker();
@@ -1012,6 +1188,10 @@ void CPlayer::Update(SEntityUpdateContext& ctx, int updateSlot)
 	}
 
 	UpdateSounds(ctx.fFrameTime);
+
+	// Run after the movement state has been updated for this frame.
+	if (gEnv->bServer && !client && IsPlayer())
+		CheckServerMovement(frameTime);
 }
 
 void CPlayer::UpdateSounds(float fFrameTime)
@@ -3167,6 +3347,8 @@ bool CPlayer::IsThirdPerson() const
 
 void CPlayer::Revive( bool fromInit )
 {
+	m_movementGuard.Reset();
+	m_cloakGuard = {};
 	CActor::Revive(fromInit);
 
 	ResetScreenFX();
