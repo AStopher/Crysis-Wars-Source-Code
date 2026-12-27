@@ -40,6 +40,12 @@ MSBuild.exe $project /p:Configuration=Profile /p:Platform=x64 "/p:WarsDirectXRun
 
 Copy **the executable and all four DLLs** from `BinTemp\x64\Profile\Launcher` into your test copy's `Bin64` directory. Back up any existing files first. The optional x64 fallback, `WarsLauncherCompact.exe`, shares the same DLLs. Debug builds use `BinTemp\x64\Debug\Launcher`. Each build checks the source and restores missing or damaged output files. Cleaning one variant leaves the DLLs in place while the other executable exists. The launchers set the current directory to the game root. Keep `Game` beside `Bin64`.
 
+To package the public Profile build, use [PackagePublic64.ps1](../Tools/PackagePublic64.ps1) from a Visual Studio Developer PowerShell after building both launchers, the standard mod, the base module and the legacy-ordinal ExampleSSM. The command checks all four runtime files before publishing the ZIP.
+
+```powershell
+.\Tools\PackagePublic64.ps1 -Revision (git rev-parse HEAD) -OutputPath ..\Crysis-Wars-Profile.zip
+```
+
 Start with the original `Bin64\CryGame.dll`. Launch `WarsLauncher.exe` for the default Direct3D 9 client. From the test game's root, these commands check the two graphics paths and the dedicated server individually.
 
 ```powershell

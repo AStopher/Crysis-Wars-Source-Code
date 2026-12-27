@@ -1,7 +1,7 @@
 # Only stage the four pinned Microsoft x64 components. This script never loads them.
 [CmdletBinding()]
 param(
-    [string]$Source = (Join-Path $PSScriptRoot '..\..\BinTemp\DirectXRuntime'),
+    [string]$Source,
     [Parameter(Mandatory)][string]$Destination,
     [switch]$Clean
 )
@@ -35,6 +35,7 @@ if ($Clean) {
 }
 
 # Validate every source before changing any output, including on incremental builds.
+if (!$Source) { $Source = Join-Path $PSScriptRoot '..\..\BinTemp\DirectXRuntime' }
 $problems = foreach ($name in $pins.Keys) {
     $path = Join-Path $Source $name
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { "missing $name" }
