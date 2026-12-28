@@ -85,6 +85,8 @@ Running either command twice is safe. A conflicting backup, changed replacement 
 
 ## Desktop controls
 
+WarsLauncher declares the game’s legacy Windows scaling mode at startup. This keeps the window and Flash menus on the same scale when switching display modes on a high-DPI desktop.
+
 In the rebuilt base game, open **Options → System Settings → Graphics** to choose a render resolution. Check **Fullscreen**, select **Apply**, and confirm the change. Direct3D 9 and Direct3D 10 fill the monitor using a borderless window. The renderer keeps the selected resolution and presents the image across the monitor. Clearing **Fullscreen** centers the decorated window in the work area of the monitor that was displaying the game.
 
 **Alt+Enter** switches to borderless fullscreen at the monitor's native resolution. Press it again to restore the previous window size, centered on that monitor. The profile stores the Fullscreen checkbox setting. The engine variable `r_Fullscreen` stays at zero in `game.cfg` so that the device starts in windowed mode. With either `-dx9` or `-dx10`, use `-windowed` to start in a window or `+r_Fullscreen 1` to start in borderless fullscreen.

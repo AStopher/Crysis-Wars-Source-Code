@@ -60,6 +60,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="WarsLauncher.cpp" />
+    <Manifest Include="WarsLauncher.manifest" />
     <ResourceCompile Include="WarsLauncher.rc" />
     <Image Include="..\..\Mods\CrysisWarsMod\Code\Wars.ico" />
     <ClInclude Include="LauncherOptions.h" />
