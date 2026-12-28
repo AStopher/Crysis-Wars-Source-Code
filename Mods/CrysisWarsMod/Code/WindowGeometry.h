@@ -26,26 +26,23 @@ namespace cry::desktop
 		void Remember(HWND window)
 		{
 			if (!Owned(window) || IsIconic(window) || IsZoomed(window)) return;
-			RECT outer{};
-			if (!GetWindowRect(window, &outer)) return;
-			m_location = {outer.left, outer.top};
 			m_frame = GetWindowLongW(window, GWL_STYLE) & frameMask;
 			m_edges = GetWindowLongW(window, GWL_EXSTYLE) & edgeMask;
-			m_saved = true;
 		}
 
-		bool Fit(HWND window, DisplayMode mode, bool restore)
+		bool Fit(HWND window, DisplayMode mode, HMONITOR restoreMonitor = nullptr)
 		{
 			if (!mode.Valid() || !Owned(window) || IsIconic(window) || IsZoomed(window)) return false;
 			RECT target{0, 0, mode.width, mode.height};
-			if (mode.fullscreen)
+			MONITORINFO info{sizeof(info)};
+			if (mode.fullscreen || restoreMonitor)
 			{
-				MONITORINFO info{sizeof(info)};
-				if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info)) return false;
-				target = info.rcMonitor;
+				if ((!restoreMonitor || !GetMonitorInfoW(restoreMonitor, &info)) &&
+					!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info)) return false;
+				if (mode.fullscreen) target = info.rcMonitor;
 			}
 			bool changed = false;
-			if (mode.fullscreen || restore)
+			if (mode.fullscreen || restoreMonitor)
 			{
 				const DWORD style = GetWindowLongW(window, GWL_STYLE);
 				const DWORD extra = GetWindowLongW(window, GWL_EXSTYLE);
@@ -67,23 +64,24 @@ namespace cry::desktop
 					!ClientToScreen(window, &origin)) return false;
 				const int dw = target.right - target.left - client.right;
 				const int dh = target.bottom - target.top - client.bottom;
+				const int width = outer.right - outer.left + dw;
+				const int height = outer.bottom - outer.top + dh;
 				int left = outer.left, top = outer.top;
 				if (mode.fullscreen)
 				{
 					left += target.left - origin.x;
 					top += target.top - origin.y;
 				}
-				else if (restore && m_saved && MonitorFromPoint(m_location, MONITOR_DEFAULTTONULL))
+				else if (restoreMonitor)
 				{
-					left = m_location.x;
-					top = m_location.y;
+					left = info.rcWork.left + (info.rcWork.right - info.rcWork.left - width) / 2;
+					top = info.rcWork.top + (info.rcWork.bottom - info.rcWork.top - height) / 2;
 				}
 				UINT flags = SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER;
 				if (left == outer.left && top == outer.top) flags |= SWP_NOMOVE;
 				if (!changed && !dw && !dh && (flags & SWP_NOMOVE)) return true;
 				if (changed) flags |= SWP_FRAMECHANGED;
-				if (attempt == 2 || !SetWindowPos(window, nullptr, left, top,
-					outer.right - outer.left + dw, outer.bottom - outer.top + dh, flags)) return false;
+				if (attempt == 2 || !SetWindowPos(window, nullptr, left, top, width, height, flags)) return false;
 				changed = false;
 			}
 			return false;
@@ -105,8 +103,6 @@ namespace cry::desktop
 		static constexpr DWORD edgeMask = WS_EX_CLIENTEDGE | WS_EX_WINDOWEDGE | WS_EX_STATICEDGE | WS_EX_DLGMODALFRAME;
 		HINSTANCE m_owner;
 		WNDPROC m_procedure;
-		POINT m_location{};
 		DWORD m_frame = WS_OVERLAPPEDWINDOW, m_edges = 0;
-		bool m_saved = false;
 	};
 }

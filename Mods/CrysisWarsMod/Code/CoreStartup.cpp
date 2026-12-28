@@ -319,7 +319,7 @@ namespace
 			if (!m_display.Valid())
 			{
 				m_display = {renderer->GetWidth(), renderer->GetHeight(), next.fullscreen};
-				AlignWindow(false);
+				AlignWindow(nullptr);
 				return;
 			}
 			if (policy.enabled)
@@ -335,12 +335,15 @@ namespace
 				if (m_checkWindow && !IsIconic(GameWindow()) && !IsZoomed(GameWindow()))
 				{
 					m_checkWindow = false;
-					if (!m_geometry.Fit(GameWindow(), m_display, false))
+					if (!m_geometry.Fit(GameWindow(), m_display, m_restoreMonitor))
 						CryLogAlways("Could not match the game window to the requested display mode.");
 				}
 				return;
 			}
 			if (!m_display.fullscreen) m_geometry.Remember(GameWindow());
+			// The renderer may move the HWND when it changes backbuffer size.
+			const HMONITOR restoreMonitor = m_display.fullscreen && !next.fullscreen
+				? MonitorFromWindow(GameWindow(), MONITOR_DEFAULTTONEAREST) : nullptr;
 			const bool exclusive = next.fullscreen && !policy.enabled;
 			const bool resize = policy.NeedsDeviceChange(m_display, next);
 			if (!next.Valid() || (resize && !renderer->ChangeResolution(next.width, next.height, renderer->GetColorBpp(), 0, exclusive)))
@@ -358,12 +361,13 @@ namespace
 			if (toggled && !policy.enabled)
 				if (auto* events = windowSystem->GetISystemEventDispatcher())
 					events->OnSystemEvent(ESYSTEM_EVENT_TOGGLE_FULLSCREEN, next.fullscreen, 0);
-			AlignWindow(toggled && !next.fullscreen);
+			AlignWindow(restoreMonitor);
 		}
 
-		void AlignWindow(bool restore)
+		void AlignWindow(HMONITOR restoreMonitor)
 		{
-			m_geometry.Fit(GameWindow(), m_display, restore);
+			m_restoreMonitor = restoreMonitor;
+			m_geometry.Fit(GameWindow(), m_display, restoreMonitor);
 			m_checkWindow = true;
 		}
 
@@ -390,6 +394,7 @@ namespace
 
 		HINSTANCE m_windowOwner = nullptr;
 		cry::desktop::WindowGeometry m_geometry{nullptr, nullptr};
+		HMONITOR m_restoreMonitor = nullptr;
 		bool m_checkWindow = false;
 		cry::desktop::DisplayMode m_display{};
 		HMODULE m_action = nullptr;

@@ -523,9 +523,9 @@ namespace
 		CHECK(SetWindowPos(window, nullptr, 0, 0, outer.right - outer.left + 1270 - client.right,
 			outer.bottom - outer.top + 710 - client.bottom, flags));
 		CHECK(GetClientRect(window, &client) && client.right == 1270 && client.bottom == 710);
-		CHECK(geometry.Fit(window, {1280, 720, false}, false));
+		CHECK(geometry.Fit(window, {1280, 720, false}));
 		CHECK(GetClientRect(window, &client) && client.right == 1280 && client.bottom == 720);
-		CHECK(geometry.Fit(window, {1024, 768, false}, false));
+		CHECK(geometry.Fit(window, {1024, 768, false}));
 		CHECK(GetClientRect(window, &client) && client.right == 1024 && client.bottom == 768);
 		RECT normal{};
 		CHECK(GetWindowRect(window, &normal) && normal.left == outer.left && normal.top == outer.top);
@@ -533,10 +533,11 @@ namespace
 		const auto edges = GetWindowLongW(window, GWL_EXSTYLE);
 		geometry.Remember(window);
 		MONITORINFO info{sizeof(info)};
-		CHECK(GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info));
+		const HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+		CHECK(GetMonitorInfoW(monitor, &info));
 		for (int i = 0; i < 2; ++i)
 		{
-			CHECK(geometry.Fit(window, {1920, 1080, true}, false));
+			CHECK(geometry.Fit(window, {1920, 1080, true}));
 			CHECK(GetClientRect(window, &client));
 			POINT start{}, end{client.right, client.bottom};
 			CHECK(ClientToScreen(window, &start) && ClientToScreen(window, &end));
@@ -545,10 +546,17 @@ namespace
 			CHECK(!IsWindowVisible(window));
 			if (!i) CHECK(SetWindowPos(window, nullptr, 0, 0, 1030, 797, flags));
 		}
-		CHECK(geometry.Fit(window, {1024, 768, false}, true));
-		CHECK(GetWindowRect(window, &outer) && EqualRect(&normal, &outer));
+		CHECK(geometry.Fit(window, {1024, 768, false}, monitor));
+		CHECK(GetClientRect(window, &client) && client.right == 1024 && client.bottom == 768);
+		CHECK(GetWindowRect(window, &outer));
+		CHECK(outer.right - outer.left == normal.right - normal.left);
+		CHECK(outer.bottom - outer.top == normal.bottom - normal.top);
+		CHECK(abs((outer.left - info.rcWork.left) - (info.rcWork.right - outer.right)) <= 1);
+		CHECK(abs((outer.top - info.rcWork.top) - (info.rcWork.bottom - outer.bottom)) <= 1);
+		CHECK(geometry.Fit(window, {800, 600, false}));
+		CHECK(GetWindowRect(window, &normal) && normal.left == outer.left && normal.top == outer.top);
 		CHECK(GetWindowLongW(window, GWL_STYLE) == style && GetWindowLongW(window, GWL_EXSTYLE) == edges);
-		CHECK(!geometry.Fit(window, {0, 720, false}, false));
+		CHECK(!geometry.Fit(window, {0, 720, false}));
 		HWND child = makeWindow(WS_CHILD, window);
 		HWND iconic = makeWindow(WS_OVERLAPPEDWINDOW | WS_MINIMIZE);
 		HWND maximized = makeWindow(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE);
@@ -557,7 +565,7 @@ namespace
 		for (auto other : {child, iconic, maximized, foreign})
 		{
 			CHECK(GetWindowRect(other, &outer));
-			CHECK(!geometry.Fit(other, {1920, 1080, true}, false));
+			CHECK(!geometry.Fit(other, {1920, 1080, true}));
 			CHECK(GetWindowRect(other, &normal) && EqualRect(&normal, &outer));
 			CHECK(DestroyWindow(other));
 		}
