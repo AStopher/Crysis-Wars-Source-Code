@@ -21,6 +21,8 @@
 #include <ServerMaps.h>
 #include "../Mods/CrysisWarsMod/Code/CoreStartup.h"
 #include "../Mods/CrysisWarsMod/Code/DesktopWindow.h"
+#include "../Mods/CrysisWarsMod/Code/Dx10Window.h"
+#include "../Mods/CrysisWarsMod/Code/WindowGeometry.h"
 #include "../Mods/CrysisWarsMod/Code/Menus/LoadingAnimation.h"
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
 
@@ -424,6 +426,120 @@ namespace
 		CHECK(Percentage(1514, 865) == 100);
 	}
 
+	void TestDx10Window()
+	{
+		using namespace cry::desktop;
+		char dx9[] = "WarsLauncher.exe -dx9 -mod \"test -dx10 mod\" +r_Fullscreen 1";
+		Dx10Window state{};
+		CHECK(state.Prepare(dx9));
+		CHECK(std::string_view(dx9) == "WarsLauncher.exe -dx9 -mod \"test -dx10 mod\" +r_Fullscreen 1");
+		CHECK(!state.Handles("r_Fullscreen"));
+		char tooLong[] = "WarsLauncher.exe -dx10 +r_Fullscreen 1";
+		CHECK(!state.Prepare(tooLong) && std::string_view(tooLong).ends_with(" 1"));
+		char saved[128] = "WarsLauncher.exe -dx10";
+		CHECK(state.Prepare(saved));
+		CHECK(std::string_view(saved) == "WarsLauncher.exe -dx10 -windowed +r_Fullscreen 0");
+		state.enabled = true;
+		CHECK(state.Handles("R_FULLSCREEN") && !state.Handles("r_Width"));
+		state.Load(true);
+		CHECK(state.fullscreen && std::string_view(state.Value()) == "1");
+		state.Load(false);
+		CHECK(!state.fullscreen && std::string_view(state.Value()) == "0");
+
+		char explicitOn[192] = "Crysis.exe -DX10 -windowed -mod \"my mod\" +r_Fullscreen 0 \"+R_FULLSCREEN\"\t \"1\"";
+		CHECK(state.Prepare(explicitOn));
+		CHECK(std::string_view(explicitOn) ==
+			"Crysis.exe -DX10 -windowed -mod \"my mod\" +r_Fullscreen 0 \"+R_FULLSCREEN\"\t \"0\" +r_Fullscreen 0");
+		state.Load(false);
+		CHECK(state.fullscreen);
+		char explicitOff[192] = "Crysis.exe -dx10 +r_Fullscreen=1 +r_Fullscreen 0";
+		CHECK(state.Prepare(explicitOff) && std::string_view(explicitOff).find("=1") == std::string_view::npos);
+		state.Load(true);
+		CHECK(!state.fullscreen);
+		char windowed[128] = "Crysis.exe -dx10 -windowed";
+		CHECK(state.Prepare(windowed));
+		state.Load(true);
+		CHECK(!state.fullscreen);
+
+		const DisplayMode normal{1024, 768, false}, native{1920, 1080, true};
+		CHECK(state.Requested(normal, normal, true, native) == native);
+		CHECK(state.Requested(native, native, false, {}) == native);
+		CHECK(state.Requested(native, native, true, {}) == normal);
+		// Options can select an independent size and exit without Alt+Enter.
+		state.fullscreen = true;
+		const DisplayMode selected{1280, 720, true}, modified{800, 600, false};
+		CHECK(state.Requested(normal, {1280, 720, false}, false, {}) == selected);
+		state.fullscreen = false;
+		CHECK(state.Requested(selected, modified, false, {}) == modified);
+	}
+
+	LRESULT CALLBACK GeometryWndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+	{
+		return DefWindowProcW(window, message, wparam, lparam);
+	}
+
+	void TestWindowGeometry()
+	{
+		// All windows stay hidden. Use real non-client margins at the test machine's DPI.
+		WNDCLASSW wc{};
+		wc.hInstance = GetModuleHandleW(nullptr);
+		wc.lpfnWndProc = GeometryWndProc;
+		wc.lpszClassName = L"WarsSDKGeometry";
+		CHECK(RegisterClassW(&wc));
+		auto makeWindow = [&](DWORD style, HWND parent = nullptr) {
+			return CreateWindowExW(WS_EX_CLIENTEDGE, wc.lpszClassName, L"", style,
+				65, 72, 1280, 720, parent, nullptr, wc.hInstance, nullptr);
+		};
+		HWND window = makeWindow(WS_OVERLAPPEDWINDOW);
+		cry::desktop::WindowGeometry geometry(wc.hInstance, wc.lpfnWndProc);
+		CHECK(geometry.NativeMode(window).Valid());
+		RECT outer{}, client{};
+		CHECK(window && GetWindowRect(window, &outer) && GetClientRect(window, &client));
+		const UINT flags = SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOMOVE;
+		CHECK(SetWindowPos(window, nullptr, 0, 0, outer.right - outer.left + 1270 - client.right,
+			outer.bottom - outer.top + 710 - client.bottom, flags));
+		CHECK(GetClientRect(window, &client) && client.right == 1270 && client.bottom == 710);
+		CHECK(geometry.Fit(window, {1280, 720, false}, false));
+		CHECK(GetClientRect(window, &client) && client.right == 1280 && client.bottom == 720);
+		CHECK(geometry.Fit(window, {1024, 768, false}, false));
+		CHECK(GetClientRect(window, &client) && client.right == 1024 && client.bottom == 768);
+		RECT normal{};
+		CHECK(GetWindowRect(window, &normal) && normal.left == outer.left && normal.top == outer.top);
+		const auto style = GetWindowLongW(window, GWL_STYLE);
+		const auto edges = GetWindowLongW(window, GWL_EXSTYLE);
+		geometry.Remember(window);
+		MONITORINFO info{sizeof(info)};
+		CHECK(GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info));
+		for (int i = 0; i < 2; ++i)
+		{
+			CHECK(geometry.Fit(window, {1920, 1080, true}, false));
+			CHECK(GetClientRect(window, &client));
+			POINT start{}, end{client.right, client.bottom};
+			CHECK(ClientToScreen(window, &start) && ClientToScreen(window, &end));
+			CHECK(start.x == info.rcMonitor.left && start.y == info.rcMonitor.top);
+			CHECK(end.x == info.rcMonitor.right && end.y == info.rcMonitor.bottom);
+			CHECK(!IsWindowVisible(window));
+			if (!i) CHECK(SetWindowPos(window, nullptr, 0, 0, 1030, 797, flags));
+		}
+		CHECK(geometry.Fit(window, {1024, 768, false}, true));
+		CHECK(GetWindowRect(window, &outer) && EqualRect(&normal, &outer));
+		CHECK(GetWindowLongW(window, GWL_STYLE) == style && GetWindowLongW(window, GWL_EXSTYLE) == edges);
+		CHECK(!geometry.Fit(window, {0, 720, false}, false));
+		HWND child = makeWindow(WS_CHILD, window);
+		HWND iconic = makeWindow(WS_OVERLAPPEDWINDOW | WS_MINIMIZE);
+		HWND maximized = makeWindow(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE);
+		HWND foreign = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 12, 19, nullptr, nullptr, wc.hInstance, nullptr);
+		CHECK(child && iconic && maximized && foreign && IsIconic(iconic) && IsZoomed(maximized));
+		for (auto other : {child, iconic, maximized, foreign})
+		{
+			CHECK(GetWindowRect(other, &outer));
+			CHECK(!geometry.Fit(other, {1920, 1080, true}, false));
+			CHECK(GetWindowRect(other, &normal) && EqualRect(&normal, &outer));
+			CHECK(DestroyWindow(other));
+		}
+		CHECK(DestroyWindow(window) && UnregisterClassW(wc.lpszClassName, wc.hInstance));
+	}
+
 	void TestDesktopWindow()
 	{
 		using namespace cry::desktop;
@@ -570,6 +686,8 @@ int main(int argc, char** argv)
 	TestEventData();
 	TestLauncher();
 	TestDesktopWindow();
+	TestDx10Window();
+	TestWindowGeometry();
 	TestLoadingAnimation();
 	TestCoreStartup();
 	TestServerSlots();

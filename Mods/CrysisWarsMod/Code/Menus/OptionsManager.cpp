@@ -14,6 +14,7 @@ History:
 
 #include "StdAfx.h"
 #include "OptionsManager.h"
+#include "../Dx10Window.h"
 #include "IPlayerProfiles.h"
 #include "FlashMenuObject.h"
 #include "FlashMenuScreen.h"
@@ -171,6 +172,15 @@ void COptionsManager::InitProfileOptions(bool switchProfiles)
 		{
 			SOptionEntry entry (attrib.name, bWriteToCfg);
 			m_profileOptions[attribCVar] = entry;
+			if (cry::desktop::dx10Window.Handles(attribCVar))
+			{
+				// Restore logical fullscreen from the profile. game.cfg must always
+				// start the DX10 device in windowed mode.
+				string value;
+				if (GetProfileValue(attrib.name, value))
+					cry::desktop::dx10Window.Load(atoi(value.c_str()) != 0);
+				continue;
+			}
 			if(!bWriteToCfg || switchProfiles)
 			{
 				string value;
@@ -259,7 +269,10 @@ void COptionsManager::ResetDefaults(const char* option)
 					ICVar *pCVar = gEnv->pConsole->GetCVar(attribCVar);
 					if(pCVar)
 					{
-						pCVar->Set(value);
+						if (cry::desktop::dx10Window.Handles(attribCVar))
+							cry::desktop::dx10Window.fullscreen = atoi(value) != 0;
+						else
+							pCVar->Set(value);
 					}
 				}
 				if(!resetAll)
@@ -315,7 +328,7 @@ void COptionsManager::UpdateFlashOptions()
 			if(pCVar)
 			{
 				const char* name = pCVar->GetName();
-				const char* value = pCVar->GetString();
+				const char* value = cry::desktop::dx10Window.Handles(name) ? cry::desktop::dx10Window.Value() : pCVar->GetString();
 
 				bool bIsValid = pCVar->GetIVal()==pCVar->GetRealIVal();
 
@@ -364,7 +377,7 @@ void COptionsManager::UpdateToProfile()
 			ICVar *pCVAR = gEnv->pConsole->GetCVar(it->first);
 			if(pCVAR)
 			{
-				string value(pCVAR->GetString());
+				string value(cry::desktop::dx10Window.Handles(it->first.c_str()) ? cry::desktop::dx10Window.Value() : pCVAR->GetString());
 				SaveValueToProfile(entry.name.c_str(), value);
 			}
 		}
@@ -425,6 +438,11 @@ bool COptionsManager::HandleFSCommand(const char *szCommand,const char *szArgs)
 		}
 	}
 
+	if (cry::desktop::dx10Window.Handles(szCommand) && szArgs)
+	{
+		cry::desktop::dx10Window.fullscreen = atoi(szArgs) != 0;
+		return true;
+	}
 	std::map<string,SOptionEntry>::iterator it = m_profileOptions.find(szCommand);
 	if(it!=m_profileOptions.end())
 	{
@@ -633,7 +651,7 @@ void COptionsManager::OnElementFound(ICVar *pCVar)
 			return;
 
 		const char* name = pCVar->GetName();
-		const char* value = pCVar->GetString();
+		const char* value = cry::desktop::dx10Window.Handles(name) ? cry::desktop::dx10Window.Value() : pCVar->GetString();
 
 		bool bIsValid = true;
 
@@ -806,7 +824,7 @@ void COptionsManager::CCVarSink::OnElementFound(ICVar *pCVar)
 		return;
 
 	CryFixedStringT<128> szLine = pCVar->GetName();
-	CryFixedStringT<128> szValue = pCVar->GetString();
+	CryFixedStringT<128> szValue = cry::desktop::dx10Window.Handles(pCVar->GetName()) ? "0" : pCVar->GetString();
 
 	// only save if we have an option to it
 	std::map<string, SOptionEntry>::const_iterator iter = m_pOptionsManager->m_profileOptions.find(CONST_TEMP_STRING(pCVar->GetName()));

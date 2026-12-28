@@ -2,6 +2,8 @@
 
 #include "CoreStartup.h"
 #include "DesktopWindow.h"
+#include "Dx10Window.h"
+#include "WindowGeometry.h"
 #include "Game.h"
 #include "Menus/FlashMenuObject.h"
 #include <IGameFramework.h>
@@ -167,20 +169,36 @@ namespace
 			toggleFullscreen = false;
 			textInput = {};
 			m_display = {};
-			if (!RegisterWindow(params))
+			m_checkWindow = false;
+			cry::desktop::dx10Window = {};
+			if (!RegisterWindow(params) || (m_windowOwner && !cry::desktop::dx10Window.Prepare(params.szSystemCmdLine)))
 				return {};
 			m_action = OpenFramework();
 			if (!m_action)
 				return {};
 			auto create = reinterpret_cast<IGameFramework::TEntryFunction>(
 				GetProcAddress(m_action, "CreateGameFramework"));
-			if (!create || !m_session.Init(create(), params, CreateGame))
+			auto makeGame = [this](IGameFramework* framework) {
+				auto* system = framework->GetISystem();
+				auto* renderer = system ? system->GetIRenderer() : nullptr;
+				if (m_windowOwner && renderer && renderer->GetRenderType() == eRT_DX10)
+				{
+					auto& dx10 = cry::desktop::dx10Window;
+					dx10.enabled = true;
+					dx10.fullscreen = dx10.initial.value_or(false);
+					if (auto* full = system->GetIConsole()->GetCVar("r_Fullscreen"))
+						if (full->GetIVal()) full->Set(0);
+				}
+				return CreateGame(framework);
+			};
+			if (!create || !m_session.Init(create(), params, makeGame))
 				return {};
 
 			params.pSystem = gEnv->pSystem;
 			if (m_windowOwner)
 			{
 				windowSystem = params.pSystem;
+				m_geometry = {m_windowOwner, GameWindowProc};
 				ApplyDisplaySettings();
 			}
 			CryLogAlways("Game version: %s", WARS_VERSION_LABEL);
@@ -198,6 +216,7 @@ namespace
 			}
 			windowSystem = nullptr;
 			m_session.Shutdown();
+			cry::desktop::dx10Window = {};
 			if (auto owner = std::exchange(m_windowOwner, nullptr))
 				UnregisterClassW(WindowClass, owner);
 			if (auto module = std::exchange(m_action, nullptr))
@@ -286,29 +305,65 @@ namespace
 			auto* y = console->GetCVar("r_Height");
 			auto* full = console->GetCVar("r_Fullscreen");
 			if (!x || !y || !full) return;
-			if (std::exchange(toggleFullscreen, false))
+			auto& dx10 = cry::desktop::dx10Window;
+			const bool toggle = std::exchange(toggleFullscreen, false);
+			if (dx10.enabled && full->GetIVal())
+			{
+				dx10.fullscreen = true;
+				full->Set(0);
+			}
+			if (!dx10.enabled && toggle)
 				full->Set(full->GetIVal() ? 0 : 1);
-			const cry::desktop::DisplayMode next{x->GetIVal(), y->GetIVal(), full->GetIVal() != 0};
+			cry::desktop::DisplayMode next{x->GetIVal(), y->GetIVal(), full->GetIVal() != 0};
 			if (!m_display.Valid())
 			{
 				m_display = {renderer->GetWidth(), renderer->GetHeight(), next.fullscreen};
+				AlignWindow(false);
 				return;
 			}
-			if (m_display == next) return;
-			if (!next.Valid() || !renderer->ChangeResolution(next.width, next.height, renderer->GetColorBpp(), 0, next.fullscreen))
+			if (dx10.enabled)
+			{
+				const auto native = toggle && !dx10.fullscreen ? m_geometry.NativeMode(GameWindow()) : cry::desktop::DisplayMode{};
+				next = dx10.Requested(m_display, next, toggle, native);
+				if (x->GetIVal() != next.width) x->Set(next.width);
+				if (y->GetIVal() != next.height) y->Set(next.height);
+			}
+			if (m_display == next)
+			{
+				// Some devices finish the style change after the first Present.
+				if (m_checkWindow && !IsIconic(GameWindow()) && !IsZoomed(GameWindow()))
+				{
+					m_checkWindow = false;
+					if (!m_geometry.Fit(GameWindow(), m_display, false))
+						CryLogAlways("Could not match the game window to the requested display mode.");
+				}
+				return;
+			}
+			if (!m_display.fullscreen) m_geometry.Remember(GameWindow());
+			const bool exclusive = next.fullscreen && !dx10.enabled;
+			const bool resize = !dx10.enabled || m_display.width != next.width || m_display.height != next.height;
+			if (!next.Valid() || (resize && !renderer->ChangeResolution(next.width, next.height, renderer->GetColorBpp(), 0, exclusive)))
 			{
 				x->Set(m_display.width);
 				y->Set(m_display.height);
-				full->Set(m_display.fullscreen ? 1 : 0);
+				if (dx10.enabled) dx10.fullscreen = m_display.fullscreen;
+				else full->Set(m_display.fullscreen ? 1 : 0);
 				CryLogAlways("Display mode rejected (%dx%d, fullscreen %d). Previous settings restored.",
 					next.width, next.height, next.fullscreen);
 				return;
 			}
 			const bool toggled = m_display.fullscreen != next.fullscreen;
 			m_display = next;
-			if (toggled)
+			if (toggled && !dx10.enabled)
 				if (auto* events = windowSystem->GetISystemEventDispatcher())
 					events->OnSystemEvent(ESYSTEM_EVENT_TOGGLE_FULLSCREEN, next.fullscreen, 0);
+			AlignWindow(toggled && !next.fullscreen);
+		}
+
+		void AlignWindow(bool restore)
+		{
+			m_geometry.Fit(GameWindow(), m_display, restore);
+			m_checkWindow = true;
 		}
 
 		bool RegisterWindow(const SSystemInitParams& params)
@@ -333,6 +388,8 @@ namespace
 		}
 
 		HINSTANCE m_windowOwner = nullptr;
+		cry::desktop::WindowGeometry m_geometry{nullptr, nullptr};
+		bool m_checkWindow = false;
 		cry::desktop::DisplayMode m_display{};
 		HMODULE m_action = nullptr;
 		cry::startup::Session<IGameFramework, IGame> m_session;
