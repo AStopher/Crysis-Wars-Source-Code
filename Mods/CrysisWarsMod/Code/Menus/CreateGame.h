@@ -30,7 +30,6 @@ struct CMultiPlayerMenu::SCreateGame
   int     m_friendlyDamageRatio;
   bool    m_enableKTK;
   int     m_numKTKKills;
-  bool    m_VoIP;
   bool    m_autoTeamBalance;
   bool    m_controllersOnly;
   bool    m_randomize;

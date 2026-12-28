@@ -129,6 +129,10 @@ try {
             Write-PackageEntry $zip $name $data
             $expected[$name] = $hash
         }
+        $installer = 'Tools/Use-CrysisLauncher.ps1'
+        $installerBytes = [IO.File]::ReadAllBytes((Join-Path $root $installer))
+        Write-PackageEntry $zip $installer $installerBytes
+        $expected[$installer] = Get-PayloadHash $installerBytes
         Write-PackageEntry $zip 'README.md' $readme
         $expected['README.md'] = Get-PayloadHash $readme
         foreach ($name in $expected.Keys) {

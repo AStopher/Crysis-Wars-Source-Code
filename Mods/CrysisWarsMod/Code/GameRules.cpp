@@ -716,10 +716,6 @@ bool CGameRules::OnClientEnteredGame(int channelId, bool isReset)
 	int loadingSaveGame=m_pGameFramework->IsLoadingSaveGame()?1:0;
 	CallScript(m_serverStateScript, "OnClientEnteredGame", channelId, pPlayer, isReset, loadingSaveGame);
 
-	// don't do this on reset - have already been added to correct team!
-	if(!isReset || GetTeamCount() < 2)
-		ReconfigureVoiceGroups(pActor->GetEntityId(), -999, 0); /* -999 should never exist :) */
-
 	return true;
 }
 
@@ -1708,7 +1704,6 @@ void CGameRules::SetTeam(int teamId, EntityId id)
 
 	if(isplayer)
 	{
-		ReconfigureVoiceGroups(id,oldTeam,teamId);
 
 		int channelId=GetChannelId(id);
 
@@ -3889,16 +3884,6 @@ void CGameRules::ResetEntities()
 		m_queuedHits.pop();
 	m_processingHit=0;
 
-	// remove voice groups too. They'll be recreated when players are put back on their teams after reset.
- 	TTeamIdVoiceGroupMap::iterator it = m_teamVoiceGroups.begin();
- 	TTeamIdVoiceGroupMap::iterator next;
- 	for(; it != m_teamVoiceGroups.end(); it=next)
- 	{
- 		next = it; ++next;
- 
-		m_teamVoiceGroups.erase(it);
- 	}
-
 	m_respawns.clear();
 	m_entityteams.clear();
 	m_teamdefaultspawns.clear();
@@ -3920,9 +3905,6 @@ void CGameRules::ResetEntities()
 void CGameRules::OnEndGame()
 {
 	bool isMultiplayer=gEnv->bMultiplayer ;
-
-	if (isMultiplayer && gEnv->bServer)
-		m_teamVoiceGroups.clear();
 
 	if(gEnv->bClient)
 	{
@@ -4311,41 +4293,6 @@ void CGameRules::OnAction(const ActionId& actionId, int activationMode, float va
 		m_pRadio->OnAction(actionId,activationMode,value);
 }
 
-void CGameRules::ReconfigureVoiceGroups(EntityId id,int old_team,int new_team)
-{
-	INetContext *pNetContext = g_pGame->GetIGameFramework()->GetNetContext();
-	if(!pNetContext)
-		return;
-
-	IVoiceContext *pVoiceContext = pNetContext->GetVoiceContext();
-	if(!pVoiceContext)
-		return; // voice context is now disabled in single player game. talk to me if there are any problems - Lin
-
-	if(old_team==new_team)	
-		return;
-
-	TTeamIdVoiceGroupMap::iterator iter=m_teamVoiceGroups.find(old_team);
-	if(iter!=m_teamVoiceGroups.end())
-	{
-		iter->second->RemoveEntity(id);
-		//CryLog("<--Removing entity %d from team %d", id, old_team);
-	}
-	else
-	{
-		//CryLog("<--Failed to remove entity %d from team %d", id, old_team);
-	}
-
-	iter=m_teamVoiceGroups.find(new_team);
-	if(iter==m_teamVoiceGroups.end())
-	{
-		IVoiceGroup* pVoiceGroup=pVoiceContext->CreateVoiceGroup();
-		iter=m_teamVoiceGroups.insert(std::make_pair(new_team,pVoiceGroup)).first;
-	}
-	iter->second->AddEntity(id);
-	pVoiceContext->InvalidateRoutingTable();
-	//CryLog("-->Adding entity %d to team %d", id, new_team);
-}
-
 CBattleDust* CGameRules::GetBattleDust() const
 {
 	return m_pBattleDust;
@@ -4405,7 +4352,6 @@ void CGameRules::GetMemoryStatistics(ICrySizer * s)
 	s->AddContainer(m_spawnLocations);
 	s->AddContainer(m_spawnGroups);
 	s->AddContainer(m_hitListeners);
-	s->AddContainer(m_teamVoiceGroups);
 	s->AddContainer(m_rulesListeners);
 
 	for (TTeamIdMap::iterator iter = m_teams.begin(); iter != m_teams.end(); ++iter)

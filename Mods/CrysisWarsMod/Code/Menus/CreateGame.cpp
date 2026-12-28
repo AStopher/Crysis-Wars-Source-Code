@@ -22,6 +22,7 @@ History:
 #include "ILevelSystem.h"
 #include "IPlayerProfiles.h"
 #include <cwchar>
+#include "ServerSlots.h"
 #include <Windows.h>
 
 enum ECreateGameOptions
@@ -35,7 +36,6 @@ enum ECreateGameOptions
   eCGO_friendlyDamageRatio,
   eCGO_enableKTK,//KTK = kick team killers
   eCGO_numKTKKills,
-  eCGO_VoIP,
   eCGO_autoTeamBalance,
   eCGO_controllersOnly,
   eCGO_randomize,
@@ -59,7 +59,6 @@ gCreateGameOptions[] = {
   {eCGO_friendlyDamageRatio,"FriendlyFireDamageRatio"},
   {eCGO_enableKTK,"ch_KickTeamKiller"},
   {eCGO_numKTKKills,"KickTeamKillerKills"},
-  {eCGO_VoIP,"ch_VoiceCommunication"},
   {eCGO_autoTeamBalance,"ch_AutoTeamBalance"},
   {eCGO_controllersOnly,"ch_ControllersOnly"},
   {eCGO_randomize,"ch_Randomize"},
@@ -111,13 +110,12 @@ static const float  TOD_SPEED_MAX = 6.0f;
 
 
 CMultiPlayerMenu::SCreateGame::SCreateGame(IFlashPlayer* plr, CMPHub* hub, bool lan):
-m_maxplayers(0),
+m_maxplayers(2),
 m_spectators(0),
 m_friendlyFire(false),
 m_friendlyDamageRatio(0),
 m_enableKTK(false),
 m_numKTKKills(0),
-m_VoIP(false),
 m_autoTeamBalance(false),
 m_controllersOnly(false),
 m_randomize(false),
@@ -204,9 +202,6 @@ void CMultiPlayerMenu::SCreateGame::StartServer()
 
   if(ICVar* var = pConsole->GetCVar("sv_requireinputdevice"))
     var->Set(m_controllersOnly?"gamepad":"dontcare");
-
-  if(ICVar* var = pConsole->GetCVar("net_enable_voice_chat"))
-    var->Set(m_VoIP?1:0);
 
   if(ICVar* var = pConsole->GetCVar("g_autoteambalance"))
     var->Set(m_autoTeamBalance?1:0);
@@ -404,7 +399,7 @@ void CMultiPlayerMenu::SCreateGame::GetGlobalSettings()
       m_password = valueArray[i];
       break;
     case eCGO_maxplayers:
-      m_maxplayers = atoi(valueArray[i]);
+      if (valueArray[i]) m_maxplayers = cry::slots::ParseHostCapacity(valueArray[i], m_maxplayers);
       break;
     case eCGO_spectators:
       m_spectators = atoi(valueArray[i]);
@@ -420,9 +415,6 @@ void CMultiPlayerMenu::SCreateGame::GetGlobalSettings()
       break;
     case eCGO_numKTKKills:
       m_numKTKKills = atoi(valueArray[i]);
-      break;
-    case eCGO_VoIP:
-      m_VoIP = IsTrue(valueArray[i]);
       break;
     case eCGO_autoTeamBalance:
       m_autoTeamBalance = IsTrue(valueArray[i]);
@@ -531,13 +523,6 @@ void CMultiPlayerMenu::SCreateGame::SetGlobalSettings()
 		m_numKTKKills = v->GetIVal();
 		keyArray.push_back(VALUE_BY_KEY(eCGO_numKTKKills,gCreateGameOptions));
     valueArray.push_back(v->GetString());
-  }
-
-  if(ICVar* v = gEnv->pConsole->GetCVar("net_enable_voice_chat"))
-  {
-    m_VoIP = v->GetIVal()!=0;
-    keyArray.push_back(VALUE_BY_KEY(eCGO_VoIP,gCreateGameOptions));
-    valueArray.push_back(m_VoIP?"1":"0");
   }
 
   if(ICVar* v = gEnv->pConsole->GetCVar("g_autoteambalance"))

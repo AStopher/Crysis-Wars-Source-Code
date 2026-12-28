@@ -182,16 +182,6 @@ void CPlayerInput::OnAction( const ActionId& actionId, int activationMode, float
 				{
 					gEnv->pConsole->ExecuteString("ag_step");
 				}
-				else if(actions.voice_chat_talk == actionId)
-				{
-					if(gEnv->bMultiplayer)
-					{
-						if(activationMode == eAAM_OnPress)
-							g_pGame->GetIGameFramework()->EnableVoiceRecording(true);
-						else if(activationMode == eAAM_OnRelease)
-							g_pGame->GetIGameFramework()->EnableVoiceRecording(false);
-					}
-				}
 				else if(actions.xi_voice_chat_talk == actionId)
 				{
 					IInventory* pInventory = m_pPlayer->GetInventory();
@@ -229,13 +219,6 @@ void CPlayerInput::OnAction( const ActionId& actionId, int activationMode, float
 								m_pPlayer->SelectItemByName("Binoculars", true);
 							}
 							DisableXI(false);
-						}
-						else
-						{
-							if(gEnv->bMultiplayer)
-							{
-								g_pGame->GetIGameFramework()->EnableVoiceRecording(false);
-							}
 						}
 					}
 					DisableXI(false);
@@ -666,10 +649,6 @@ void CPlayerInput::PreUpdate()
 		if(m_binocularsTime<=0.0f)
 		{
 			m_binocularsTime = 0.0f;
-			if(gEnv->bMultiplayer)	
-			{
-				g_pGame->GetIGameFramework()->EnableVoiceRecording(true);
-			}
 		}
 	}
 

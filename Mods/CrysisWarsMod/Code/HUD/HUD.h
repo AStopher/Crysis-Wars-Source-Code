@@ -574,7 +574,6 @@ private:
 	void TrackProjectiles(CPlayer* pPlayerActor);
 	void UpdateProjectileTracker(CGameFlashAnimation &anim, IEntity *pProjectile, uint8 &status, const Vec3 &player);
 	void Targetting(EntityId pTargetEntity, bool bStatic);
-	void UpdateVoiceChat();
 	//~HUDInterfaceEffects
 
 	int FillUpMOArray(std::vector<double> *doubleArray, double a, double b, double c, double d, double e, double f, double g, double h);
@@ -735,7 +734,6 @@ private:
 	CGameFlashAnimation m_animAirStrike;
 	CGameFlashAnimation m_animMessages;
 	CGameFlashAnimation m_animChat;
-	CGameFlashAnimation m_animVoiceChat;
 	CGameFlashAnimation m_animKillAreaWarning;
 	CGameFlashAnimation m_animDeathMessage;
 	CGameFlashAnimation m_animCinematicBar;

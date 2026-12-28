@@ -921,7 +921,6 @@ IMPLEMENT_RMI(CGameRules, ClSetTeam)
 
 	if(isplayer)
 	{
-		ReconfigureVoiceGroups(params.entityId,oldTeam,params.teamId);
 
 		if (pActor->IsClient())
 			m_pRadio->SetTeam(GetTeamName(params.teamId));

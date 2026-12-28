@@ -20,6 +20,7 @@ History:
 #include "IInput.h"
 #include "IFlashPlayer.h"
 #include "LoadingAnimation.h"
+#include "../DesktopWindow.h"
 #include "ILevelSystem.h"
 #include "IHardwareMouse.h"
 
@@ -88,6 +89,11 @@ public:
 	// IInputEventListener
 	virtual bool OnInputEvent(const SInputEvent &rInputEvent);
 	virtual bool OnInputEventUI(const SInputEvent &rInputEvent);
+	void SetGameFocus(bool active)
+	{
+		m_menuClock.Focus(active);
+		if (!active) m_repeatEvent.keyId = eKI_Unknown;
+	}
 	// ~IInputEventListener
 
 	// IFSCommandHandler
@@ -345,7 +351,6 @@ private:
 
 	bool ShouldIgnoreInGameEvent();
 
-	CMovieManager* m_pMovieMgr;
 
 	int m_iMaxProgress;
 
@@ -373,6 +378,7 @@ private:
 	bool m_bColorChanged;
 	bool m_bControllerConnected;
 	cry::loading::LoadingAnimation m_loadingAnimation;
+	cry::desktop::MenuClock m_menuClock;
 	bool m_bInLoading;
 	bool m_bLoadingDone;
 	bool m_bTutorialVideo;

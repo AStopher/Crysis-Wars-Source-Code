@@ -483,7 +483,6 @@ public:
 
 	virtual void OnAction(const ActionId& actionId, int activationMode, float value);
 
-	void ReconfigureVoiceGroups(EntityId id,int old_team,int new_team);
 
 	CBattleDust* GetBattleDust() const;
 	CMPTutorial* GetMPTutorial() const;
@@ -1032,7 +1031,6 @@ public:
 	typedef std::map<int, int>						THitMaterialMap;
 	typedef std::map<int, string>					THitTypeMap;
 
-	typedef std::map<int, _smart_ptr<IVoiceGroup> >		TTeamIdVoiceGroupMap;
 
 	struct SEntityRespawnData
 	{
@@ -1225,7 +1223,6 @@ protected:
 
 	CRadio							*m_pRadio;
 
-	TTeamIdVoiceGroupMap	m_teamVoiceGroups;
 
 	CBattleDust					*m_pBattleDust;
 	CMPTutorial					*m_pMPTutorial;

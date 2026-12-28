@@ -347,7 +347,7 @@ bool CGame::Init(IGameFramework *pFramework)
 		m_pFlashMenuObject->Load();
 	}
 
-	if (bIsFirstTime)
+	if (bIsFirstTime && !gEnv->pSystem->IsDedicated())
 	{
 		if (m_pOptionsManager->IsFirstStart() || bResetProfile)
 		{
@@ -411,7 +411,7 @@ bool CGame::CompleteInit()
 
 int CGame::Update(bool haveFocus, unsigned int updateFlags)
 {
-	bool bRun = m_pFramework->PreUpdate( true, updateFlags );
+	bool bRun = m_pFramework->PreUpdate( haveFocus, updateFlags );
 	float frameTime = gEnv->pTimer->GetFrameTime();
 
 	if (m_pFramework->IsGamePaused() == false)
@@ -422,7 +422,9 @@ int CGame::Update(bool haveFocus, unsigned int updateFlags)
 		m_pSoundMoods->Update();
 	}
 
-	m_pFramework->PostUpdate( true, updateFlags );
+	if (m_pFlashMenuObject)
+		m_pFlashMenuObject->SetGameFocus(haveFocus);
+	m_pFramework->PostUpdate( haveFocus, updateFlags );
 
 	if(m_inDevMode != gEnv->pSystem->IsDevMode())
 	{

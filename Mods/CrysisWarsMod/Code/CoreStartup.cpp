@@ -1,14 +1,23 @@
 #include "StdAfx.h"
 
 #include "CoreStartup.h"
+#include "DesktopWindow.h"
 #include <IGameFramework.h>
 #include <IGameStartup.h>
 #include <IHardwareMouse.h>
+#include <IRenderer.h>
+#include <array>
 #include <atomic>
 #include <cwchar>
 #include <cstdio>
 #include <iterator>
 #include <Windows.h>
+
+#ifdef WARS_DISTRIBUTION_BUILD
+#include "WarsDistributionVersion.h"
+#else
+#define WARS_VERSION_LABEL "v1.6 (Unofficial)"
+#endif
 
 extern "C" IGame* CreateGame(IGameFramework* framework);
 
@@ -16,9 +25,41 @@ namespace
 {
 	// CryRenderD3D9 and CryRenderD3D10 create a window of this class when a
 	// host has not supplied one. Registration must precede framework Init.
-	constexpr char WindowClass[] = "CryENGINE";
+	constexpr wchar_t WindowClass[] = L"CryENGINE";
 	ISystem* windowSystem = nullptr;
 	std::atomic_bool windowCloseRequested{false};
+	bool toggleFullscreen = false;
+	cry::desktop::TextInput textInput;
+
+	void ReleaseInput(HWND window)
+	{
+		textInput = {};
+		if (window && GetCapture() == window)
+			ReleaseCapture();
+		if (windowSystem)
+			if (auto* input = windowSystem->GetIInput())
+				input->ClearKeyState();
+	}
+
+	void PostCharacter(unsigned character)
+	{
+		auto* input = windowSystem->GetIInput();
+		if (!character || !input) return;
+		// TKeyName borrows its buffer. Keep ASCII names alive for input listeners.
+		static constexpr auto names = [] {
+			std::array<std::array<char, 2>, 128> result{};
+			for (size_t i = 32; i < 127; ++i) result[i][0] = static_cast<char>(i);
+			return result;
+		}();
+		SInputEvent event;
+		event.deviceId = eDI_Keyboard;
+		event.state = eIS_UI;
+		event.keyName = names[character < 128 ? character : 0].data();
+		event.timestamp = character; // MapToFlashKeyEvent reads its Unicode value here.
+		event.modifiers = input->GetModifiers();
+		event.value = 1.0f;
+		input->PostInputEvent(event);
+	}
 
 	LRESULT CALLBACK GameWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 	{
@@ -27,6 +68,7 @@ namespace
 			// The framework can pump WM_CLOSE during Init or an update and
 			// consume WM_QUIT before Run gets to the next message loop.
 			windowCloseRequested = true;
+			ReleaseInput(window);
 			PostQuitMessage(0);
 			return 0;
 		}
@@ -40,8 +82,32 @@ namespace
 			};
 			switch (message)
 			{
+			case WM_CHAR:
+				if (GetFocus() == window)
+					PostCharacter(textInput.Read(static_cast<unsigned>(wparam)));
+				return 0;
+			case WM_UNICHAR:
+				if (wparam == UNICODE_NOCHAR) return TRUE;
+				if (GetFocus() == window && wparam <= 0x10ffff)
+					PostCharacter(textInput.Read(static_cast<unsigned>(wparam)));
+				return 0;
+			case WM_SYSKEYDOWN:
+				if (wparam == VK_RETURN && (lparam & (1u << 29)))
+				{
+					if (cry::desktop::ToggleRequested(lparam))
+						toggleFullscreen = !toggleFullscreen;
+					return 0;
+				}
+				break;
+			case WM_SYSCHAR:
+				if (wparam == VK_RETURN) return 0;
+				break;
+			case WM_ACTIVATEAPP:
+				if (!wparam) ReleaseInput(window);
+				break;
 			case WM_SETFOCUS:
 			case WM_KILLFOCUS:
+				if (message == WM_KILLFOCUS) ReleaseInput(window);
 				dispatch(ESYSTEM_EVENT_CHANGE_FOCUS, message == WM_SETFOCUS);
 				break;
 			case WM_MOVE:
@@ -68,7 +134,7 @@ namespace
 				return 0;
 			}
 		}
-		return DefWindowProcA(window, message, wparam, lparam);
+		return DefWindowProcW(window, message, wparam, lparam);
 	}
 
 	HMODULE OpenFramework()
@@ -93,6 +159,9 @@ namespace
 			if (m_action)
 				return {};
 			windowCloseRequested = false;
+			toggleFullscreen = false;
+			textInput = {};
+			m_display = {};
 			if (!RegisterWindow(params))
 				return {};
 			m_action = OpenFramework();
@@ -105,24 +174,35 @@ namespace
 
 			params.pSystem = gEnv->pSystem;
 			if (m_windowOwner)
+			{
 				windowSystem = params.pSystem;
-			CryLogAlways("C++20 GameDll initialized in base game mode.");
+				ApplyDisplaySettings();
+			}
+			CryLogAlways("Game version: %s", WARS_VERSION_LABEL);
 			gEnv->pSystem->ExecuteCommandLine();
 			return IGameRef(m_session.Slot());
 		}
 
 		void Shutdown() override
 		{
+			if (windowSystem)
+			{
+				ReleaseInput(GameWindow());
+				if (auto* input = windowSystem->GetIInput())
+					input->SetExclusiveMode(eDI_Keyboard, false);
+			}
 			windowSystem = nullptr;
 			m_session.Shutdown();
 			if (auto owner = std::exchange(m_windowOwner, nullptr))
-				UnregisterClassA(WindowClass, owner);
+				UnregisterClassW(WindowClass, owner);
 			if (auto module = std::exchange(m_action, nullptr))
 				FreeLibrary(module);
 		}
 
 		int Update(bool focus, unsigned int flags) override
 		{
+			if (focus && windowSystem)
+				ApplyDisplaySettings();
 			return m_session.Update(focus, flags);
 		}
 
@@ -175,34 +255,80 @@ namespace
 						gEnv->pSystem->Quit();
 					return 0;
 				}
-				if (!Update(dedicated || GetFocus() != nullptr, 0))
+				auto window = GameWindow();
+				const bool focus = dedicated || (window ? GetFocus() == window && !IsIconic(window) : GetFocus() != nullptr);
+				if (!Update(focus, 0))
 					break;
 			}
 			return 0;
 		}
 
 	private:
+		static HWND GameWindow()
+		{
+			auto* renderer = windowSystem ? windowSystem->GetIRenderer() : nullptr;
+			return renderer ? reinterpret_cast<HWND>(renderer->GetHWND()) : nullptr;
+		}
+
+		// Flash may set both dimensions and fullscreen in one frame. Reconfigure
+		// the device once, outside the Flash callback and the window procedure.
+		void ApplyDisplaySettings()
+		{
+			auto* console = windowSystem->GetIConsole();
+			auto* renderer = windowSystem->GetIRenderer();
+			if (!console || !renderer) return;
+			auto* x = console->GetCVar("r_Width");
+			auto* y = console->GetCVar("r_Height");
+			auto* full = console->GetCVar("r_Fullscreen");
+			if (!x || !y || !full) return;
+			if (std::exchange(toggleFullscreen, false))
+				full->Set(full->GetIVal() ? 0 : 1);
+			const cry::desktop::DisplayMode next{x->GetIVal(), y->GetIVal(), full->GetIVal() != 0};
+			if (!m_display.Valid())
+			{
+				m_display = {renderer->GetWidth(), renderer->GetHeight(), next.fullscreen};
+				return;
+			}
+			if (m_display == next) return;
+			if (!next.Valid() || !renderer->ChangeResolution(next.width, next.height, renderer->GetColorBpp(), 0, next.fullscreen))
+			{
+				x->Set(m_display.width);
+				y->Set(m_display.height);
+				full->Set(m_display.fullscreen ? 1 : 0);
+				CryLogAlways("Display mode rejected (%dx%d, fullscreen %d). Previous settings restored.",
+					next.width, next.height, next.fullscreen);
+				return;
+			}
+			const bool toggled = m_display.fullscreen != next.fullscreen;
+			m_display = next;
+			if (toggled)
+				if (auto* events = windowSystem->GetISystemEventDispatcher())
+					events->OnSystemEvent(ESYSTEM_EVENT_TOGGLE_FULLSCREEN, next.fullscreen, 0);
+		}
+
 		bool RegisterWindow(const SSystemInitParams& params)
 		{
 			if (params.bDedicatedServer || params.hWnd)
 				return true;
 			auto exe = params.hInstance ? static_cast<HINSTANCE>(params.hInstance) : GetModuleHandleW(nullptr);
-			WNDCLASSA wc{};
-			if (GetClassInfoA(exe, WindowClass, &wc))
+			WNDCLASSW wc{};
+			if (GetClassInfoW(exe, WindowClass, &wc))
 				return true; // A host can supply its own class. It retains ownership.
 			wc.style = CS_OWNDC | CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
 			wc.lpfnWndProc = GameWindowProc;
 			wc.hInstance = exe;
 			wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-			wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+			wc.hIcon = LoadIconW(exe, MAKEINTRESOURCEW(101));
+			if (!wc.hIcon) wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
 			wc.lpszClassName = WindowClass;
-			if (!RegisterClassA(&wc))
+			if (!RegisterClassW(&wc))
 				return false;
 			m_windowOwner = exe;
 			return true;
 		}
 
 		HINSTANCE m_windowOwner = nullptr;
+		cry::desktop::DisplayMode m_display{};
 		HMODULE m_action = nullptr;
 		cry::startup::Session<IGameFramework, IGame> m_session;
 	};

@@ -3525,7 +3525,6 @@ void CHUD::OnPostUpdate(float frameTime)
 			}
 		}
 
-		UpdateVoiceChat();
 
 		// Target autoaim and locking
 		Targetting(0, false);
@@ -5141,8 +5140,6 @@ void CHUD::LoadGameRulesHUD(bool load)
 				if(m_pHUDTextChat)
 					m_pHUDTextChat->Init(&m_animChat);
       }
-      if(!m_animVoiceChat.IsLoaded())
-        m_animVoiceChat.Load("Libs/UI/HUD_MultiPlayer_VoiceChat.gfx", eFD_Right, eFAF_ThisHandler);
       if(!m_animBattleLog.IsLoaded())
         m_animBattleLog.Load("Libs/UI/HUD_MP_Log.gfx", eFD_Left);
 			// This one is on top of others because it displays important
@@ -5158,7 +5155,6 @@ void CHUD::LoadGameRulesHUD(bool load)
 			if(m_pHUDTextChat)
 				m_pHUDTextChat->Init(0);
       m_animChat.Unload();
-      m_animVoiceChat.Unload();
       m_animBattleLog.Unload();
 			m_animMessages.Unload();
 			m_animMPMessages.Unload();
@@ -5184,8 +5180,6 @@ void CHUD::LoadGameRulesHUD(bool load)
 				m_animObjectivesTab.Invoke("showObjectives", "noAnim");
 				m_animObjectivesTab.SetVisible(false);
 			}
-			if(!m_animVoiceChat.IsLoaded())
-				m_animVoiceChat.Load("Libs/UI/HUD_MultiPlayer_VoiceChat.gfx", eFD_Right, eFAF_ThisHandler);
 			if(!m_animBattleLog.IsLoaded())
 				m_animBattleLog.Load("Libs/UI/HUD_MP_Log.gfx", eFD_Left);
 
@@ -5215,7 +5209,6 @@ void CHUD::LoadGameRulesHUD(bool load)
 			if(m_pHUDTextChat)
 				m_pHUDTextChat->Init(0);
 			m_animChat.Unload();
-			m_animVoiceChat.Unload();
 			m_animBattleLog.Unload();
 			m_animBuyMenu.Unload();
 			m_animPlayerPP.Unload();
@@ -5243,8 +5236,6 @@ void CHUD::LoadGameRulesHUD(bool load)
 				if(m_pHUDTextChat)
 					m_pHUDTextChat->Init(&m_animChat);
 			}
-			if(!m_animVoiceChat.IsLoaded())
-				m_animVoiceChat.Load("Libs/UI/HUD_MultiPlayer_VoiceChat.gfx", eFD_Right, eFAF_ThisHandler);
 			if(!m_animBattleLog.IsLoaded())
 				m_animBattleLog.Load("Libs/UI/HUD_MP_Log.gfx", eFD_Left);
 			// This one is on top of others because it displays important
@@ -5260,7 +5251,6 @@ void CHUD::LoadGameRulesHUD(bool load)
 			if(m_pHUDTextChat)
 				m_pHUDTextChat->Init(0);
 			m_animChat.Unload();
-			m_animVoiceChat.Unload();
 			m_animBattleLog.Unload();
 			m_animMessages.Unload();
 			m_animMPMessages.Unload();
@@ -5288,8 +5278,6 @@ void CHUD::LoadGameRulesHUD(bool load)
 				m_animObjectivesTab.Invoke("showObjectives", "noAnim");
 				m_animObjectivesTab.SetVisible(false);
 			}
-      if(!m_animVoiceChat.IsLoaded())
-        m_animVoiceChat.Load("Libs/UI/HUD_MultiPlayer_VoiceChat.gfx", eFD_Right, eFAF_ThisHandler);
       if(!m_animBattleLog.IsLoaded())
         m_animBattleLog.Load("Libs/UI/HUD_MP_Log.gfx", eFD_Left);
 
@@ -5309,7 +5297,6 @@ void CHUD::LoadGameRulesHUD(bool load)
 			if(m_pHUDTextChat)
 				m_pHUDTextChat->Init(0);
       m_animChat.Unload();
-      m_animVoiceChat.Unload();
       m_animBattleLog.Unload();
       m_animBuyMenu.Unload();
 			m_animPlayerPP.Unload();

@@ -576,7 +576,6 @@ public:
 
 	virtual void UpdateAnimGraph(IAnimationGraphState * pState);
 	virtual void PostUpdate(float frameTime);
-	virtual void PostRemoteSpawn();
 
 	virtual void AnimationEvent(ICharacterInstance *pCharacter, const AnimEventInstance &event);
 	
@@ -705,7 +704,6 @@ public:
 	//Hit assistance
 	bool HasHitAssistance();
 
-	void CreateVoiceListener();	
 
 	struct SStagingParams
 	{
@@ -872,7 +870,6 @@ protected:
 	bool										m_bHasAssistance;
 	bool                    m_bVoiceSoundPlaying;
 	bool                    m_bVoiceSoundRecursionFlag;
-	IGameObjectExtension*		m_pVoiceListener;
 	IGameObjectExtension*		m_pInteractor;
 	IEntitySoundProxy*      m_pSoundProxy;
 

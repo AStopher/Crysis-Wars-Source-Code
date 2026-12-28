@@ -35,7 +35,6 @@ History:
 #include "HUD/HUDRadar.h"
 #include "HUD/HUDTextChat.h"
 #include "OptionsManager.h"
-#include "MovieManager.h"
 #include "IAVI_Reader.h"
 #include <StringUtils.h>
 #include "IActionMapManager.h"
@@ -117,7 +116,6 @@ CFlashMenuObject::CFlashMenuObject()
 	m_bDestroyInGameMenuPending = false;
 	m_bIgnorePendingEvents = false;
 
-	m_pMovieMgr = new CMovieManager();
 
 	m_eSaveGameCompareMode = eSAVE_COMPARE_DATE;
 	m_bSaveGameSortUp = true;
@@ -211,7 +209,6 @@ CFlashMenuObject::~CFlashMenuObject()
 
 	SAFE_RELEASE(m_pFlashPlayer);
 	SAFE_RELEASE(m_pVideoPlayer);
-	SAFE_DELETE(m_pMovieMgr);
 	SAFE_DELETE(m_pSubtitleScreen);
 	SAFE_DELETE(m_pAnimLaptopScreen);
 
@@ -290,7 +287,7 @@ void CFlashMenuObject::UpdateRatio()
 
 	StopVideo();
 	
-	if(!m_pMovieMgr->IsPlaying() && m_pCurrentFlashMenuScreen==m_apFlashMenuScreens[MENUSCREEN_FRONTENDSTART])
+	if(m_pCurrentFlashMenuScreen==m_apFlashMenuScreens[MENUSCREEN_FRONTENDSTART])
 		PlayVideo("Localized/Video/bg.sfd", false, IVideoPlayer::LOOP_PLAYBACK);
 
 	m_iWidth = gEnv->pRenderer->GetWidth();
@@ -572,11 +569,6 @@ bool CFlashMenuObject::OnInputEvent(const SInputEvent &rInputEvent)
 					rInputEvent.keyId == eKI_XI_Start || 
 					rInputEvent.keyId == eKI_PS3_Start)
 			{
-				if(m_pMovieMgr->IsPlaying())
-				{
-					m_pMovieMgr->SkipVideo();
-					check = true;
-				}
 				if(!check && m_bTutorialVideo)
 					check = StopTutorialVideo();
 			}
@@ -936,11 +928,6 @@ void CFlashMenuObject::OnLoadingStart(ILevelInfo *pLevel)
 
 	StopVideo();	//stop background video
 	StopTutorialVideo();
-
-	if(m_pMovieMgr->IsPlaying())
-	{
-		SAFE_HARDWARE_MOUSE_FUNC(IncrementCounter());
-	}
 
 	if(m_bLanQuery)
 	{
@@ -1529,14 +1516,7 @@ void CFlashMenuObject::StopVideo()
 
 void CFlashMenuObject::PlayTutorialVideo()
 {
-	if(PlayVideo("Localized/Video/Intro.sfd",false,0,CFlashMenuObject::VIDEOPLAYER_LOCALIZED_AUDIOCHANNEL,-1,true,true))
-	{
-		SAFE_HARDWARE_MOUSE_FUNC(DecrementCounter());
-		if(m_pMusicSystem)
-			m_pMusicSystem->EndTheme(EThemeFade_FadeOut, 0, true);
-		PlaySound(ESound_MenuAmbience,false);
-		m_bTutorialVideo = true;
-	}
+	// Older Flash menus can still send the retired Intro Movie action.
 }
 
 //-----------------------------------------------------------------------------------------------------
@@ -3230,6 +3210,7 @@ void CFlashMenuObject::OnPostUpdate(float fDeltaTime)
 	if(gEnv->pSystem->IsEditor() || gEnv->pSystem->IsDedicated()) return;
 
 	fDeltaTime = gEnv->pTimer->GetFrameTime(ITimer::ETIMER_UI);
+	const float movieDelta = m_menuClock.Sample(cry::desktop::MenuClock::Clock::now());
 
 	if (ICVar* requireinputdevice = gEnv->pConsole->GetCVar("sv_requireinputdevice"))
 	{
@@ -3270,9 +3251,6 @@ void CFlashMenuObject::OnPostUpdate(float fDeltaTime)
 		CloseWaitingScreen();
 		return;
 	}
-
-	if(m_pMovieMgr->Update(fDeltaTime))
-		return;
 
 	if(m_bTutorialVideo)
 	{
@@ -3438,7 +3416,7 @@ void CFlashMenuObject::OnPostUpdate(float fDeltaTime)
 
 	if(NULL == m_pCurrentFlashMenuScreen || !m_pCurrentFlashMenuScreen->IsLoaded())
 	{
-		UpdateLaptop(fDeltaTime);
+		UpdateLaptop(movieDelta);
 		return;
 	}
 
@@ -3484,7 +3462,7 @@ void CFlashMenuObject::OnPostUpdate(float fDeltaTime)
 			if(m_pVideoPlayer)
 			{
 				m_pVideoPlayer->Render();
-				DisplaySubtitles(fDeltaTime);
+				DisplaySubtitles(movieDelta);
 			}
 		}
 
@@ -3492,9 +3470,9 @@ void CFlashMenuObject::OnPostUpdate(float fDeltaTime)
 		{
 			auto* movie = m_pCurrentFlashMenuScreen->GetFlashPlayer();
 			if (m_bInLoading && m_pCurrentFlashMenuScreen == m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING])
-				m_loadingAnimation.Advance(*movie, fDeltaTime);
+				m_loadingAnimation.Advance(*movie, movieDelta);
 			else
-				movie->Advance(fDeltaTime);
+				movie->Advance(movieDelta);
 			movie->Render();
 		}
 	}
@@ -3508,11 +3486,11 @@ void CFlashMenuObject::OnPostUpdate(float fDeltaTime)
 
 	if(m_bExclusiveVideo==false && m_pFlashPlayer)
 	{
-		m_pFlashPlayer->Advance(fDeltaTime);
+		m_pFlashPlayer->Advance(movieDelta);
 		m_pFlashPlayer->Render();
 	}
 
-	UpdateLaptop(fDeltaTime);
+	UpdateLaptop(movieDelta);
 	UpdateNetwork(fDeltaTime);
 
 	// When we quit the game for the main menu or we load a game while we are already playing, there is a

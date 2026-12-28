@@ -183,7 +183,6 @@ CPlayer::CPlayer()
 
 	m_pVehicleClient = 0;
 
-	m_pVoiceListener = NULL;
 
 	m_lastRequestedVelocity.Set(0,0,0);
 
@@ -244,8 +243,6 @@ CPlayer::~CPlayer()
 		delete m_pVehicleClient;
 	}
   
-	if(m_pVoiceListener)
-		GetGameObject()->ReleaseExtension("VoiceListener");
 	if (m_pInteractor)
 		GetGameObject()->ReleaseExtension("Interactor");
 
@@ -1238,16 +1235,6 @@ void CPlayer::UpdateSounds(float fFrameTime)
 		}
 	}
 
-	if(gEnv->bMultiplayer && gEnv->bServer && gEnv->bClient && !IsClient())
-	{
-		if(g_pGame->GetIGameFramework()->IsGameStarted())
-		{
-			// make sure we have a voice listener. Bit workaround but I can't find
-			//	any better place to initialise this that is actually reliable with round resets.
-			if(!m_pVoiceListener)
-				CreateVoiceListener();
-		}
-	}
 }
 
 void CPlayer::UpdateParachute(float frameTime)
@@ -3488,8 +3475,6 @@ void CPlayer::Revive( bool fromInit )
 					gEnv->pMusicSystem->EndTheme(EThemeFade_FadeOut, 0, true);
 				}
 
-			// cancel voice recording (else channel can be stuck open)
-			g_pGame->GetIGameFramework()->EnableVoiceRecording(false);
 		}
 
 		SetPainEffect(-1.0f);
@@ -3730,28 +3715,6 @@ void CPlayer::PostUpdate(float frameTime)
 	CActor::PostUpdate(frameTime);
 	if (m_pPlayerInput.get())
 		m_pPlayerInput->PostUpdate();
-}
-
-void CPlayer::PostRemoteSpawn()
-{
-	CActor::PostRemoteSpawn();
-
-	if(gEnv->bMultiplayer && !IsClient())
-	{
-		CreateVoiceListener();
-	}
-}
-
-void CPlayer::CreateVoiceListener()
-{
-	if(gEnv->bMultiplayer && gEnv->bClient && !IsClient())
-	{
-		// remote players need a voice listener
-		if(!m_pVoiceListener)
-		{
-			m_pVoiceListener = GetGameObject()->AcquireExtension("VoiceListener");
-		}
-	}
 }
 
 void CPlayer::CameraShake(float angle,float shift,float duration,float frequency,Vec3 pos,int ID,const char* source) 

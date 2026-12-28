@@ -401,8 +401,7 @@ void CHUDScore::Render()
 				selected = true;
 		}
 
-		IVoiceContext* pVoiceContext = gEnv->pGame->GetIGameFramework()->GetNetContext()->GetVoiceContext();
-		bool muted = pVoiceContext->IsMuted(pClientActor->GetEntityId(), pPlayer->GetId());
+		constexpr bool muted = false;
 
 		int team = (player.m_team == clientTeam)?1:2;
 		if(player.m_spectating)

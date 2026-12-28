@@ -656,18 +656,17 @@ void COptionsManager::AutoDetectHardware(const char* params)
 
 void COptionsManager::SetVideoMode(const char* params)
 {
-	CryFixedStringT<64> resolution(params);
-	int pos = resolution.find('x');
-	if(pos != CryFixedStringT<64>::npos)
+	int width = 0, height = 0;
+	if (!params || !cry::desktop::ParseSize(params, width, height))
+		return;
+	auto* x = gEnv->pConsole->GetCVar("r_Width");
+	auto* y = gEnv->pConsole->GetCVar("r_Height");
+	if (x && y && (x->GetIVal() != width || y->GetIVal() != height))
 	{
-		CryFixedStringT<64> width = "r_width ";
-		width.append(resolution.substr(0, pos));
-		CryFixedStringT<64> height = "r_height ";
-		height.append(resolution.substr(pos+1, resolution.size()));
-
-		g_pGame->GetMenu()->StartResolutionCountDown();
-		gEnv->pConsole->ExecuteString(width);
-		gEnv->pConsole->ExecuteString(height);
+		if (auto* menu = g_pGame->GetMenu())
+			menu->StartResolutionCountDown();
+		x->Set(width);
+		y->Set(height);
 	}
 }
 

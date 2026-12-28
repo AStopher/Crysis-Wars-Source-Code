@@ -75,7 +75,10 @@ namespace
 		if (!count || !MultiByteToWideChar(CP_ACP, 0, arguments, count, check,
 			static_cast<int>(std::size(check))) || std::wcscmp(command, check) != 0)
 			return false;
-		return options.Build(params.szSystemCmdLine, arguments);
+		wchar_t file[MAX_PATH]{};
+		const auto size = GetModuleFileNameW(nullptr, file, MAX_PATH);
+		const auto* name = size && size < MAX_PATH ? std::wcsrchr(file, L'\\') : nullptr;
+		return options.Build(params.szSystemCmdLine, arguments, name && _wcsicmp(name + 1, L"Crysis.exe") == 0);
 	}
 
 	int CheckClientLibraries(const Options& options)
@@ -156,6 +159,10 @@ namespace
 				L"the x64 engine DLLs and the data files in Game.");
 		else
 		{
+			if (!options.dedicated)
+				if (auto* renderer = params.pSystem->GetIRenderer())
+					SetWindowTextA(reinterpret_cast<HWND>(renderer->GetHWND()),
+						"Crysis Wars v1.6 (Unofficial) | Built " __DATE__ " " __TIME__);
 			result = options.check ? CheckStartup(*startup, *params.pSystem, options) : startup->Run(nullptr);
 			// The retail Run can return on WM_QUIT while the engine is still active.
 			// Follow the normal menu quit path before releasing the framework.

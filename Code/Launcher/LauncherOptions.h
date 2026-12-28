@@ -46,11 +46,13 @@ namespace cry::launcher
 
 		// Keep the original quoting and argument order, including mod and console commands.
 		template<size_t N>
-		bool Build(char (&destination)[N], std::string_view arguments) const
+		bool Build(char (&destination)[N], std::string_view arguments, bool retailName = false) const
 		{
 			using namespace std::literals;
-			const auto prefix = !dedicated && renderer == Renderer::Default
-				? "WarsLauncher.exe -dx9 "sv : "WarsLauncher.exe "sv;
+			const bool dx9 = !dedicated && renderer == Renderer::Default;
+			const auto prefix = retailName
+				? (dx9 ? "Crysis.exe -dx9 "sv : "Crysis.exe "sv)
+				: (dx9 ? "WarsLauncher.exe -dx9 "sv : "WarsLauncher.exe "sv);
 			if (conflicting || prefix.size() >= N || arguments.size() >= N - prefix.size() ||
 				arguments.find('\0') != arguments.npos)
 				return false;

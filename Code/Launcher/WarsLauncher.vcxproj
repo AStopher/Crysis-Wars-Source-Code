@@ -60,6 +60,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="WarsLauncher.cpp" />
+    <ResourceCompile Include="WarsLauncher.rc" />
+    <Image Include="..\..\Mods\CrysisWarsMod\Code\Wars.ico" />
     <ClInclude Include="LauncherOptions.h" />
     <None Include="DirectXRuntime.psd1" />
     <None Include="Stage-DirectXRuntime.ps1" />

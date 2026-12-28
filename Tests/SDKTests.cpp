@@ -20,6 +20,7 @@
 #include <ServerMod.h>
 #include <ServerMaps.h>
 #include "../Mods/CrysisWarsMod/Code/CoreStartup.h"
+#include "../Mods/CrysisWarsMod/Code/DesktopWindow.h"
 #include "../Mods/CrysisWarsMod/Code/Menus/LoadingAnimation.h"
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
 
@@ -188,6 +189,20 @@ namespace
 		auto* installed = Install(&first);
 		Detach(installed, &replacement);
 		CHECK(!installed && replacement.callback);
+
+		CHECK(ParseHostCapacity("1024", 32) == 1024 && ParseHostCapacity("65535", 32) == 65535);
+		for (auto invalid : {"", "1", "-1", "2x", "65536", "123456789012345"})
+			CHECK(ParseHostCapacity(invalid, 32) == 32);
+		SlotVariable minimum;
+		minimum.SetOnChangeCallback(BoundQuickMinimum);
+		minimum.Set(-1);
+		CHECK(minimum.value == 0);
+		minimum.writes = 0;
+		minimum.Set(999);
+		CHECK(minimum.value == 999);
+		minimum.writes = 0;
+		minimum.Set(INT_MAX);
+		CHECK(minimum.value == 65535);
 
 		CHECK(HasRoom(0, 2) && HasRoom(100, 128));
 		CHECK(!HasRoom(0, 0) && !HasRoom(64, 64) && !HasRoom(65, 64));
@@ -409,11 +424,39 @@ namespace
 		CHECK(Percentage(1514, 865) == 100);
 	}
 
+	void TestDesktopWindow()
+	{
+		using namespace cry::desktop;
+		using namespace std::chrono_literals;
+		int width{}, height{};
+		CHECK(ParseSize("2560x1440", width, height) && width == 2560 && height == 1440);
+		CHECK(ParseSize("1280X720", width, height) && width == 1280 && height == 720);
+		for (auto invalid : {"", "0x768", "1280", "800x", "-1x640", "2560x1440;quit", "20000x900", "4294967296x720"})
+			CHECK(!ParseSize(invalid, width, height) && width == 1280 && height == 720);
+		CHECK(ToggleRequested(1u << 29) && !ToggleRequested(3u << 29) && !ToggleRequested(0));
+		TextInput input;
+		CHECK(input.Read('a') == 'a' && input.Read(' ') == 32 && input.Read(0xe9) == 0xe9);
+		CHECK(!input.Read(8) && !input.Read(9) && !input.Read(13) && !input.Read(27));
+		CHECK(!input.Read(0xd83d) && input.Read(0xde80) == 0x1f680);
+		CHECK(!input.Read(0xdc00) && !input.Read(0xd800) && input.Read('x') == 'x');
+		MenuClock clock;
+		const auto now = MenuClock::Clock::time_point{};
+		CHECK(clock.Sample(now) == 0 && clock.Sample(now + 10ms) > 0);
+		clock.Focus(false);
+		CHECK(clock.Sample(now + 30s) == 0);
+		clock.Focus(true);
+		CHECK(clock.Sample(now + 90s) == 0);
+		CHECK(clock.Sample(now + 90s + 120ms) <= 0.05f);
+		CHECK(clock.Sample(now + 3min) == 0 && clock.Sample(now + 3min + 16ms) > 0);
+	}
+
 	void TestLauncher()
 	{
 		using namespace cry::launcher;
 		Options client;
 		char command[2048]{};
+		CHECK(client.Build(command, "-windowed", true));
+		CHECK(std::string_view(command) == "Crysis.exe -dx9 -windowed");
 		CHECK(client.Build(command, "-mod \"Example SSM\" +r_Width 1024"));
 		CHECK(std::string_view(command) == "WarsLauncher.exe -dx9 -mod \"Example SSM\" +r_Width 1024");
 		client.Read(L"-dX10");
@@ -496,6 +539,7 @@ int main(int argc, char** argv)
 	TestByteOrder();
 	TestEventData();
 	TestLauncher();
+	TestDesktopWindow();
 	TestLoadingAnimation();
 	TestCoreStartup();
 	TestServerSlots();

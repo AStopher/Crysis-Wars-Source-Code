@@ -2,9 +2,26 @@
 
 #include <IConsole.h>
 #include <cstdio>
+#include <charconv>
+#include <string_view>
 
 namespace cry::slots
 {
+	inline int ParseHostCapacity(std::string_view text, int previous)
+	{
+		if (text.empty()) return previous;
+		int value = 0;
+		const auto end = text.data() + text.size();
+		const auto parsed = std::from_chars(text.data(), end, value);
+		return parsed.ec == std::errc{} && parsed.ptr == end && value >= 2 && value <= 65535 ? value : previous;
+	}
+
+	inline void BoundQuickMinimum(ICVar* variable)
+	{
+		const int value = variable->GetIVal();
+		if (value < 0 || value > 65535) variable->Set(value < 0 ? 0 : 65535);
+	}
+
 	inline void EnforceMinimum(ICVar* variable)
 	{
 		// Set can call this function again. Stop as soon as the value is valid.

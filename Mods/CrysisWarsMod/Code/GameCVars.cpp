@@ -100,6 +100,12 @@ void CmdListInvisiblePlayers(IConsoleCmdArgs* cmdArgs)
 // no other types of cvars are allowed to be defined here!
 void SCVars::InitCVars(IConsole *pConsole)
 {
+	// CryNetwork owns this variable and can retain a pointer to it.
+	if (ICVar* voice = pConsole->GetCVar("net_enable_voice_chat"))
+	{
+		voice->Set(0);
+		voice->SetFlags(voice->GetFlags() | VF_READONLY);
+	}
 	// Replace the engine's slot limit without changing the configured default.
 	m_pMaxPlayers = cry::slots::Install(pConsole->GetCVar("sv_maxplayers"));
 
