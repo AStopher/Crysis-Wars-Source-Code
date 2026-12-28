@@ -67,6 +67,26 @@ The rebuilt client also supports a [loading indicator](LoadingScreen.md) that ca
 
 Use one route per process. Mod DLLs belong in `Mods\<name>\Bin64`. Rebuild 32-bit mods from source. An x64 process cannot load a 32-bit mod.
 
+## Optional Crysis.exe filename
+
+The launcher uses the SDK's original Wars icon. The title shows the build date and time. The package keeps `Bin64\WarsLauncher.exe` alongside the retail executable. For a shortcut or tool that specifically requires `Bin64\Crysis.exe`, close the game and run the following in a separate game copy after extracting a trusted package, including its root `SHA256SUMS.txt` and `Tools` directory.
+
+```powershell
+.\Tools\Use-CrysisLauncher.ps1
+```
+
+The script checks the packaged launcher against its manifest, preserves the original as `Bin64\Crysis.retail-backup.exe` and records both hashes in `Bin64\Crysis.launcher-backup.txt`. Keep those files together. To return to the retail filename before updating or uninstalling the package, run the following.
+
+```powershell
+.\Tools\Use-CrysisLauncher.ps1 -Restore
+```
+
+Running either command twice is safe. A conflicting backup, changed replacement or damaged original stops the script. Preserve those files for manual recovery. This switch changes only the executable name used to start the game. It leaves the active game DLL, profiles and mod selection alone. SDK developers can exercise this flow with `Tests\LauncherInstallTests.ps1` using text fixtures.
+
+## Desktop controls
+
+With the rebuilt base game, the display settings take effect between frames. **Alt+Enter** toggles fullscreen once per key press. Test both renderers, including accepting and declining a new resolution. In a text field, check typing, deleting and keyboard layouts. Switch to another application for several minutes and confirm that Flash resumes at normal speed, then exit and check application shortcuts. The SDK tests cover input routing and elapsed-time calculations. Physical window focus and renderer behavior still depend on the installed engine and display.
+
 ## Why a client can disappear before a window opens
 
 1. Inspect the [installation and dependencies](InstalledGame.md). A missing `xinput1_3.dll` prevents the input module from loading. Direct3D 9 needs `d3dx9_34.dll`. Direct3D 10 needs `d3dx10_34.dll` and `d3dcompiler_34.dll`. Use Microsoft's [DirectX End-User Runtimes](https://www.microsoft.com/en-us/download/details.aspx?id=8109). The launcher checks the selected client path before starting the game. A dedicated server skips these checks.

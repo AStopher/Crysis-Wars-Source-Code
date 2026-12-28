@@ -439,6 +439,36 @@ namespace
 		CHECK(!input.Read(8) && !input.Read(9) && !input.Read(13) && !input.Read(27));
 		CHECK(!input.Read(0xd83d) && input.Read(0xde80) == 0x1f680);
 		CHECK(!input.Read(0xdc00) && !input.Read(0xd800) && input.Read('x') == 'x');
+		struct TextListener
+		{
+			bool active = true;
+			unsigned characters = 0;
+			bool IsActive() const { return active; }
+			void OnInputEventUI(const SInputEvent& e)
+			{
+				CHECK(e.state == eIS_UI && e.keyId == eKI_Unknown && e.timestamp == 'W');
+				++characters;
+			}
+		} menu, chat;
+		struct Keyboard
+		{
+			TextListener* exclusive = nullptr;
+			unsigned queued = 0;
+			TextListener* GetExclusiveListener() { return exclusive; }
+			void PostInputEvent(const SInputEvent&) { ++queued; }
+		} keyboard;
+		SInputEvent text;
+		text.state = eIS_UI;
+		text.timestamp = input.Read('W');
+		DispatchText(keyboard, &menu, text);
+		CHECK(menu.characters == 1 && !keyboard.queued);
+		keyboard.exclusive = &chat;
+		DispatchText(keyboard, &menu, text);
+		CHECK(chat.characters == 1 && menu.characters == 1 && !keyboard.queued);
+		keyboard.exclusive = nullptr;
+		menu.active = false;
+		DispatchText(keyboard, &menu, text);
+		CHECK(chat.characters == 1 && menu.characters == 1 && keyboard.queued == 1);
 		MenuClock clock;
 		const auto now = MenuClock::Clock::time_point{};
 		CHECK(clock.Sample(now) == 0 && clock.Sample(now + 10ms) > 0);

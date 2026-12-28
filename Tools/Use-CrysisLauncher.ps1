@@ -84,15 +84,20 @@ if ($original -eq $expected) { throw 'The original Crysis.exe is required before
 try {
     if ((Get-LauncherDigest $temporary) -ne $expected) { throw 'Launcher changed during copy.' }
     $state = [IO.File]::Open($record, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    $moved = $false
     try {
         $bytes = [Text.Encoding]::ASCII.GetBytes("$original`r`n$expected`r`n")
         $state.Write($bytes, 0, $bytes.Length)
         $state.Flush($true)
         if ((Get-LauncherDigest $game) -ne $original) { throw 'Crysis.exe changed during installation.' }
         [IO.File]::Move($game,$backup)
+        $moved = $true
         if ((Get-LauncherDigest $backup) -ne $original) { throw 'The backup changed during installation.' }
         [IO.File]::Move($temporary,$game)
-    } finally { $state.Dispose() }
+    } finally {
+        $state.Dispose()
+        if (!$moved) { Remove-Item -LiteralPath $record }
+    }
 } finally {
     if ((Test-Path -LiteralPath $temporary) -and (Get-LauncherDigest $temporary) -eq $expected) {
         Remove-Item -LiteralPath $temporary

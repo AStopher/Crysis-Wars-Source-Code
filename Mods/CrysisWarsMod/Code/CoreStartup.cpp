@@ -2,6 +2,8 @@
 
 #include "CoreStartup.h"
 #include "DesktopWindow.h"
+#include "Game.h"
+#include "Menus/FlashMenuObject.h"
 #include <IGameFramework.h>
 #include <IGameStartup.h>
 #include <IHardwareMouse.h>
@@ -58,7 +60,10 @@ namespace
 		event.timestamp = character; // MapToFlashKeyEvent reads its Unicode value here.
 		event.modifiers = input->GetModifiers();
 		event.value = 1.0f;
-		input->PostInputEvent(event);
+		if (windowSystem->GetIConsole()->GetStatus())
+			input->PostInputEvent(event);
+		else
+			cry::desktop::DispatchText(*input, g_pGame ? g_pGame->GetMenu() : nullptr, event);
 	}
 
 	LRESULT CALLBACK GameWindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)

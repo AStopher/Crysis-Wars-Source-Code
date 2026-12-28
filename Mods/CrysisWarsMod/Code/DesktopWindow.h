@@ -55,6 +55,19 @@ namespace cry::desktop
         }
     };
 
+    // WM_CHAR represents text, not a physical key. Send it to exactly one UI
+    // owner without relying on an engine accepting eKI_Unknown in its key queue.
+    template<class Input, class Menu, class Event>
+    void DispatchText(Input& input, Menu* menu, const Event& event)
+    {
+        if (auto* listener = input.GetExclusiveListener())
+            listener->OnInputEventUI(event);
+        else if (menu && menu->IsActive())
+            menu->OnInputEventUI(event);
+        else
+            input.PostInputEvent(event);
+    }
+
     // Menu animation uses presentation time. A suspended engine can report
     // many inflated UI deltas after a single focus loss.
     class MenuClock
