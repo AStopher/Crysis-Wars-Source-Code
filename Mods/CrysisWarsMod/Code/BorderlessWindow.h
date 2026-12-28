@@ -1,19 +1,49 @@
 #pragma once
 
 #include "DesktopWindow.h"
+#include <cmath>
 #include <cstring>
 #include <optional>
 
+struct IRenderer;
+
 namespace cry::desktop
 {
-	// The retail DX10 renderer can crash while changing exclusive modes.
-	// Keep the device windowed. The SDK owns the logical fullscreen checkbox.
-	struct Dx10Window
+	// The retail Direct3D devices stay windowed. Fullscreen is a property of
+	// the SDK-owned window, independent of the chosen backbuffer dimensions.
+	struct BorderlessWindow
 	{
 		bool enabled = false;
 		bool fullscreen = false;
 		std::optional<bool> initial;
 		DisplayMode windowed{};
+
+		bool NeedsDeviceChange(DisplayMode current, DisplayMode requested) const
+		{
+			return requested.width != current.width || requested.height != current.height ||
+				(!enabled && requested.fullscreen != current.fullscreen);
+		}
+
+		// Windows delivers client coordinates. Flash consumes render pixels,
+		// even when the compositor stretches the game image to the monitor.
+		struct CursorScale
+		{
+			int renderWidth = 1, renderHeight = 1, clientWidth = 1, clientHeight = 1;
+
+			void ToRender(int& cx, int& cy) const
+			{
+				cx = static_cast<int>(std::floor(static_cast<double>(cx) * renderWidth / clientWidth));
+				cy = static_cast<int>(std::floor(static_cast<double>(cy) * renderHeight / clientHeight));
+			}
+
+			void ToClient(float& rx, float& ry) const
+			{
+				rx = rx * clientWidth / renderWidth;
+				ry = ry * clientHeight / renderHeight;
+			}
+		};
+
+		CursorScale Cursor(IRenderer* renderer) const;
 
 		bool Handles(const char* name) const
 		{
@@ -54,12 +84,10 @@ namespace cry::desktop
 			auto equal = [](std::string_view arg, std::string_view flag) {
 				return arg.size() == flag.size() && !_strnicmp(arg.data(), flag.data(), flag.size());
 			};
-			bool dx10 = false, windowFlag = false, expectFull = false;
+			bool windowFlag = false, expectFull = false;
 			scan([&](std::string_view arg) {
-				if (equal(arg, "-dx10")) dx10 = true;
 				if (equal(arg, "-windowed")) windowFlag = true;
 			});
-			if (!dx10) return true;
 			const std::string_view suffix = windowFlag ? " +r_Fullscreen 0" : " -windowed +r_Fullscreen 0";
 			if (suffix.size() >= N - size) return false;
 			scan([&](std::string_view arg) {
@@ -99,5 +127,5 @@ namespace cry::desktop
 		}
 	};
 
-	inline Dx10Window dx10Window;
+	inline BorderlessWindow borderlessWindow;
 }

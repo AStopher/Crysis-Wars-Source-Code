@@ -122,6 +122,7 @@
     <ClCompile Include="GameActions.cpp" />
     <ClCompile Include="GameCVars.cpp" />
     <ClCompile Include="GameDll.cpp" />
+    <ClCompile Include="BorderlessWindow.cpp" />
     <ClCompile Include="CoreStartup.cpp" Condition="'$(BaseGame)' == 'true'" />
     <ClCompile Include="GameFactory.cpp" />
     <ClCompile Include="GameRules.cpp" />
@@ -343,7 +344,7 @@
     <ClInclude Include="ServerSlots.h" />
     <ClInclude Include="CoreStartup.h" />
     <ClInclude Include="DesktopWindow.h" />
-    <ClInclude Include="Dx10Window.h" />
+    <ClInclude Include="BorderlessWindow.h" />
     <ClInclude Include="WindowGeometry.h" />
     <ClInclude Include="GameFactory.h" />
     <ClInclude Include="GameRules.h" />

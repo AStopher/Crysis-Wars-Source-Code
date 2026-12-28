@@ -13,6 +13,7 @@ History:
 
 *************************************************************************/
 #include "StdAfx.h"
+#include "../BorderlessWindow.h"
 #include <StlUtils.h>
 
 #include <IVideoPlayer.h>
@@ -1550,6 +1551,7 @@ bool CFlashMenuObject::IsOnScreen(EMENUSCREEN screen)
 
 void CFlashMenuObject::OnHardwareMouseEvent(int iX,int iY,EHARDWAREMOUSEEVENT eHardwareMouseEvent)
 {
+	cry::desktop::borderlessWindow.Cursor(gEnv->pRenderer).ToRender(iX, iY);
 	if(HARDWAREMOUSEEVENT_LBUTTONDOUBLECLICK == eHardwareMouseEvent)
 	{
 		if(m_pCurrentFlashMenuScreen && m_pCurrentFlashMenuScreen->GetFlashPlayer())
@@ -1794,11 +1796,7 @@ void CFlashMenuObject::GetButtonClientPos(ButtonPosMap::iterator button, Vec2 &p
 	pos*=renderHeight/movieHeight;
 	pos.x+=offsetX;
 	pos.y+=offsetY;
-
-
-
-
-
+	cry::desktop::borderlessWindow.Cursor(pRenderer).ToClient(pos.x, pos.y);
 }
 
 //-----------------------------------------------------------------------------------------------------

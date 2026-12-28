@@ -85,9 +85,9 @@ Running either command twice is safe. A conflicting backup, changed replacement 
 
 ## Desktop controls
 
-With the rebuilt base game, display settings take effect between frames. **Alt+Enter** toggles fullscreen once per key press. Direct3D 9 uses the renderer's fullscreen mode. Direct3D 10 uses a borderless window because the retail renderer can crash during an exclusive transition. On Direct3D 10, Alt+Enter selects the monitor's native resolution and the next press restores the previous window size and position. The Fullscreen checkbox also works with a resolution selected in Options.
+In the rebuilt base game, open **Options → System Settings → Graphics** to choose a render resolution. Check **Fullscreen**, select **Apply**, and confirm the change. Direct3D 9 and Direct3D 10 fill the monitor using a borderless window. The renderer keeps the selected resolution and presents the image across the monitor. Clearing **Fullscreen** returns to a decorated window.
 
-On Direct3D 10 the profile records the checkbox setting. The engine variable `r_Fullscreen` and its entry in `game.cfg` stay at zero to keep the device windowed. For a windowed launch use `-dx10 -windowed`. For a borderless launch use `-dx10 +r_Fullscreen 1`.
+**Alt+Enter** switches to borderless fullscreen at the monitor's native resolution. Press it again to restore the previous window size and position. The profile stores the Fullscreen checkbox setting. The engine variable `r_Fullscreen` stays at zero in `game.cfg` so that the device starts in windowed mode. With either `-dx9` or `-dx10`, use `-windowed` to start in a window or `+r_Fullscreen 1` to start in borderless fullscreen.
 
 Test both renderers, including accepting and declining a new resolution. In a text field, check typing, deleting and keyboard layouts. Switch to another application for several minutes and confirm that Flash resumes at normal speed, then exit and check application shortcuts. The SDK tests cover hidden window geometry, startup settings, input routing and elapsed-time calculations. Physical window focus and renderer behavior still depend on the installed engine and display.
 

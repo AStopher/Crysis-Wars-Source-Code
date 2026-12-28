@@ -19,6 +19,7 @@ History:
 
 *************************************************************************/
 #include "StdAfx.h"
+#include "../BorderlessWindow.h"
 #include <StlUtils.h>
 #include <ctype.h>
 
@@ -2255,6 +2256,7 @@ bool CHUD::OnAction(const ActionId& action, int activationMode, float value)
 			}
 
 			int iX((int)x), iY((int)y);
+			cry::desktop::borderlessWindow.Cursor(gEnv->pRenderer).ToRender(iX, iY);
 			m_pModalHUD->GetFlashPlayer()->ScreenToClient(iX,iY);
 			m_pModalHUD->GetFlashPlayer()->SendCursorEvent(SFlashCursorEvent(eCursorState,iX,iY));
 		}
@@ -2962,6 +2964,7 @@ void CHUD::OnHardwareMouseEvent(int iX,int iY,EHARDWAREMOUSEEVENT eHardwareMouse
 		return;
 	}
 
+	cry::desktop::borderlessWindow.Cursor(gEnv->pRenderer).ToRender(iX, iY);
 	if(HARDWAREMOUSEEVENT_LBUTTONDOUBLECLICK == eHardwareMouseEvent)
 	{
 		if (m_pModalHUD)
@@ -2982,12 +2985,13 @@ void CHUD::OnHardwareMouseEvent(int iX,int iY,EHARDWAREMOUSEEVENT eHardwareMouse
 
 	if (m_pModalHUD)
 	{
-		int x(iX), y(iY);
 		if(eCursorState==SFlashCursorEvent::eCursorMoved)
 		{
+			int x(iX), y(iY);
 			m_animPDA.GetFlashPlayer()->ScreenToClient(x,y);
 			m_animPDA.GetFlashPlayer()->SendCursorEvent(SFlashCursorEvent(eCursorState,x,y));
 		}
+		int x(iX), y(iY);
 		m_pModalHUD->GetFlashPlayer()->ScreenToClient(x,y);
 		m_pModalHUD->GetFlashPlayer()->SendCursorEvent(SFlashCursorEvent(eCursorState,x,y));
 	}

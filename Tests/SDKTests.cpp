@@ -21,7 +21,7 @@
 #include <ServerMaps.h>
 #include "../Mods/CrysisWarsMod/Code/CoreStartup.h"
 #include "../Mods/CrysisWarsMod/Code/DesktopWindow.h"
-#include "../Mods/CrysisWarsMod/Code/Dx10Window.h"
+#include "../Mods/CrysisWarsMod/Code/BorderlessWindow.h"
 #include "../Mods/CrysisWarsMod/Code/WindowGeometry.h"
 #include "../Mods/CrysisWarsMod/Code/Menus/LoadingAnimation.h"
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
@@ -426,13 +426,19 @@ namespace
 		CHECK(Percentage(1514, 865) == 100);
 	}
 
-	void TestDx10Window()
+	void TestBorderlessWindow()
 	{
 		using namespace cry::desktop;
-		char dx9[] = "WarsLauncher.exe -dx9 -mod \"test -dx10 mod\" +r_Fullscreen 1";
-		Dx10Window state{};
+		BorderlessWindow state{};
+		char dx9[160] = "WarsLauncher.exe -dx9 -mod \"test -dx10 mod\" +r_Fullscreen 1";
 		CHECK(state.Prepare(dx9));
-		CHECK(std::string_view(dx9) == "WarsLauncher.exe -dx9 -mod \"test -dx10 mod\" +r_Fullscreen 1");
+		CHECK(std::string_view(dx9) == "WarsLauncher.exe -dx9 -mod \"test -dx10 mod\" +r_Fullscreen 0 -windowed +r_Fullscreen 0");
+		state.Load(false);
+		CHECK(state.fullscreen);
+		char defaultRenderer[128] = "Crysis.exe +r_Fullscreen 1";
+		CHECK(state.Prepare(defaultRenderer) && std::string_view(defaultRenderer).ends_with("-windowed +r_Fullscreen 0"));
+		state.Load(false);
+		CHECK(state.fullscreen);
 		CHECK(!state.Handles("r_Fullscreen"));
 		char tooLong[] = "WarsLauncher.exe -dx10 +r_Fullscreen 1";
 		CHECK(!state.Prepare(tooLong) && std::string_view(tooLong).ends_with(" 1"));
@@ -462,6 +468,24 @@ namespace
 		CHECK(!state.fullscreen);
 
 		const DisplayMode normal{1024, 768, false}, native{1920, 1080, true};
+		const DisplayMode borderless{1024, 768, true};
+		state.fullscreen = true;
+		CHECK(state.Requested(normal, normal, false, {}) == borderless);
+		CHECK(!state.NeedsDeviceChange(normal, borderless));
+		CHECK(state.NeedsDeviceChange(normal, native));
+		state.fullscreen = false;
+		CHECK(state.Requested(borderless, borderless, false, {}) == normal);
+		CHECK(!state.NeedsDeviceChange(borderless, normal));
+		const BorderlessWindow::CursorScale stretched{1024, 768, 1536, 864};
+		int cx = 1080, cy = 378;
+		stretched.ToRender(cx, cy);
+		CHECK(cx == 720 && cy == 336);
+		float rx = static_cast<float>(cx), ry = static_cast<float>(cy);
+		stretched.ToClient(rx, ry);
+		CHECK(rx == 1080.0f && ry == 378.0f);
+		cx = -1; cy = -1;
+		stretched.ToRender(cx, cy);
+		CHECK(cx == -1 && cy == -1);
 		CHECK(state.Requested(normal, normal, true, native) == native);
 		CHECK(state.Requested(native, native, false, {}) == native);
 		CHECK(state.Requested(native, native, true, {}) == normal);
@@ -686,7 +710,7 @@ int main(int argc, char** argv)
 	TestEventData();
 	TestLauncher();
 	TestDesktopWindow();
-	TestDx10Window();
+	TestBorderlessWindow();
 	TestWindowGeometry();
 	TestLoadingAnimation();
 	TestCoreStartup();

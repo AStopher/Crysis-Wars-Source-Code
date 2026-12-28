@@ -2,7 +2,7 @@
 
 #include "CoreStartup.h"
 #include "DesktopWindow.h"
-#include "Dx10Window.h"
+#include "BorderlessWindow.h"
 #include "WindowGeometry.h"
 #include "Game.h"
 #include "Menus/FlashMenuObject.h"
@@ -170,8 +170,8 @@ namespace
 			textInput = {};
 			m_display = {};
 			m_checkWindow = false;
-			cry::desktop::dx10Window = {};
-			if (!RegisterWindow(params) || (m_windowOwner && !cry::desktop::dx10Window.Prepare(params.szSystemCmdLine)))
+			cry::desktop::borderlessWindow = {};
+			if (!RegisterWindow(params) || (m_windowOwner && !cry::desktop::borderlessWindow.Prepare(params.szSystemCmdLine)))
 				return {};
 			m_action = OpenFramework();
 			if (!m_action)
@@ -181,11 +181,12 @@ namespace
 			auto makeGame = [this](IGameFramework* framework) {
 				auto* system = framework->GetISystem();
 				auto* renderer = system ? system->GetIRenderer() : nullptr;
-				if (m_windowOwner && renderer && renderer->GetRenderType() == eRT_DX10)
+				const auto type = renderer ? renderer->GetRenderType() : eRT_Undefined;
+				if (m_windowOwner && (type == eRT_DX9 || type == eRT_DX10))
 				{
-					auto& dx10 = cry::desktop::dx10Window;
-					dx10.enabled = true;
-					dx10.fullscreen = dx10.initial.value_or(false);
+					auto& policy = cry::desktop::borderlessWindow;
+					policy.enabled = true;
+					policy.fullscreen = policy.initial.value_or(false);
 					if (auto* full = system->GetIConsole()->GetCVar("r_Fullscreen"))
 						if (full->GetIVal()) full->Set(0);
 				}
@@ -216,7 +217,7 @@ namespace
 			}
 			windowSystem = nullptr;
 			m_session.Shutdown();
-			cry::desktop::dx10Window = {};
+			cry::desktop::borderlessWindow = {};
 			if (auto owner = std::exchange(m_windowOwner, nullptr))
 				UnregisterClassW(WindowClass, owner);
 			if (auto module = std::exchange(m_action, nullptr))
@@ -305,14 +306,14 @@ namespace
 			auto* y = console->GetCVar("r_Height");
 			auto* full = console->GetCVar("r_Fullscreen");
 			if (!x || !y || !full) return;
-			auto& dx10 = cry::desktop::dx10Window;
+			auto& policy = cry::desktop::borderlessWindow;
 			const bool toggle = std::exchange(toggleFullscreen, false);
-			if (dx10.enabled && full->GetIVal())
+			if (policy.enabled && full->GetIVal())
 			{
-				dx10.fullscreen = true;
+				policy.fullscreen = true;
 				full->Set(0);
 			}
-			if (!dx10.enabled && toggle)
+			if (!policy.enabled && toggle)
 				full->Set(full->GetIVal() ? 0 : 1);
 			cry::desktop::DisplayMode next{x->GetIVal(), y->GetIVal(), full->GetIVal() != 0};
 			if (!m_display.Valid())
@@ -321,10 +322,10 @@ namespace
 				AlignWindow(false);
 				return;
 			}
-			if (dx10.enabled)
+			if (policy.enabled)
 			{
-				const auto native = toggle && !dx10.fullscreen ? m_geometry.NativeMode(GameWindow()) : cry::desktop::DisplayMode{};
-				next = dx10.Requested(m_display, next, toggle, native);
+				const auto native = toggle && !policy.fullscreen ? m_geometry.NativeMode(GameWindow()) : cry::desktop::DisplayMode{};
+				next = policy.Requested(m_display, next, toggle, native);
 				if (x->GetIVal() != next.width) x->Set(next.width);
 				if (y->GetIVal() != next.height) y->Set(next.height);
 			}
@@ -340,13 +341,13 @@ namespace
 				return;
 			}
 			if (!m_display.fullscreen) m_geometry.Remember(GameWindow());
-			const bool exclusive = next.fullscreen && !dx10.enabled;
-			const bool resize = !dx10.enabled || m_display.width != next.width || m_display.height != next.height;
+			const bool exclusive = next.fullscreen && !policy.enabled;
+			const bool resize = policy.NeedsDeviceChange(m_display, next);
 			if (!next.Valid() || (resize && !renderer->ChangeResolution(next.width, next.height, renderer->GetColorBpp(), 0, exclusive)))
 			{
 				x->Set(m_display.width);
 				y->Set(m_display.height);
-				if (dx10.enabled) dx10.fullscreen = m_display.fullscreen;
+				if (policy.enabled) policy.fullscreen = m_display.fullscreen;
 				else full->Set(m_display.fullscreen ? 1 : 0);
 				CryLogAlways("Display mode rejected (%dx%d, fullscreen %d). Previous settings restored.",
 					next.width, next.height, next.fullscreen);
@@ -354,7 +355,7 @@ namespace
 			}
 			const bool toggled = m_display.fullscreen != next.fullscreen;
 			m_display = next;
-			if (toggled && !dx10.enabled)
+			if (toggled && !policy.enabled)
 				if (auto* events = windowSystem->GetISystemEventDispatcher())
 					events->OnSystemEvent(ESYSTEM_EVENT_TOGGLE_FULLSCREEN, next.fullscreen, 0);
 			AlignWindow(toggled && !next.fullscreen);
