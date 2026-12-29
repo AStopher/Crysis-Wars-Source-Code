@@ -2,6 +2,22 @@
 
 The GameDll exposes the installed map catalogue and the level's declared game types. A rebuilt mod can use the same calls as the standard SDK. Existing DLLs need a rebuild to gain these bindings. Map content that runs on a client still needs checking on that client.
 
+## Loading descriptions
+
+The loading screen reads the location and briefing from the map's descriptor. For stock translation keys and literal UTF-8 descriptions, it removes the old labeled “war zone size” or “battlefield size” player range before displaying the text. Map authors can keep existing translations and author credits.
+
+## Stock and custom respawn rules
+
+The host supplies the protection duration after a successful respawn. IA and TIA grant two seconds. Power Struggle grants one second in a registered capturable, non-default bunker and uses the configured duration elsewhere. Set `g_spawnProtectionTime 0` to turn the grant off. Normal nanosuit cancellation rules continue to apply.
+
+For the stock v1.5 rules, run this from the public SDK with an existing, empty staging directory. Substitute the paths to your working copy and staging directory.
+
+```powershell
+.\Tools\New-SpawnProtectionPak.ps1 -InputPak 'D:\WarsHost\Game\ZPatch1.pak' -OutputPak 'D:\Stage\ZPatch1.pak'
+```
+
+Stop the host, back up its original PAK and place the generated file under the same filename in the working copy. The tool also recognizes the earlier stock script in `GameData.pak`. Choose the archive that actually supplies `Scripts/GameRules/InstantAction.lua` for this host. It verifies the script digest and writes to a new path. A mod that supplies its own respawn code can request the duration with `self.game:GetSpawnProtectionTime(groupId or NULL_ENTITY)` after a successful revive, then grant a positive result with `self.game:SetInvulnerability(player.id, true, seconds)`. This keeps manual grants from other SSM callbacks independent.
+
 ## Check an archive before installing
 
 From the SDK root, run the following on a ZIP containing one multiplayer map.

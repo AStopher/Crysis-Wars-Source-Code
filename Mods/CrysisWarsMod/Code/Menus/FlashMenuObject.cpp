@@ -21,6 +21,7 @@ History:
 
 #include "FlashMenuObject.h"
 #include "FlashMenuScreen.h"
+#include "MapDescription.h"
 #include "IGameFramework.h"
 #include "IPlayerProfiles.h"
 #include "IUIDraw.h"
@@ -44,6 +45,11 @@ History:
 #include "LaptopUtil.h"
 #include "GameNetworkProfile.h"
 #include "SPAnalyst.h"
+
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#undef PlaySound
 
 //both are defined again in FlashMenuObjectOptions
 static const char* scuiControlCodePrefix = "@cc_"; // "@cc_"; // AlexL 03/04/2007: enable this when keys/controls are fully localized
@@ -1047,6 +1053,29 @@ void CFlashMenuObject::OnLoadingStart(ILevelInfo *pLevel)
 	sImg.append(screenArray[iUse]);
 
 	SFlashVarValue arg[2] = {header,description};
+	std::wstring cleanedDescription;
+	if (*description == '@')
+	{
+		wstring translation;
+		auto* localization = gEnv->pSystem->GetLocalizationManager();
+		if (localization && localization->LocalizeLabel(description, translation))
+			cleanedDescription.assign(translation.c_str(), translation.size());
+	}
+	else if (*description)
+	{
+		// Literal XML is UTF-8 and need not have a translation entry.
+		const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, description, -1, nullptr, 0);
+		if (count > 1)
+		{
+			cleanedDescription.resize(count);
+			if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, description, -1, cleanedDescription.data(), count))
+				cleanedDescription.pop_back();
+			else
+				cleanedDescription.clear();
+		}
+	}
+	if (!cleanedDescription.empty() && cry::loading::RemoveMapCapacity(cleanedDescription))
+		arg[1] = SFlashVarValue(cleanedDescription.c_str());
 	m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Invoke("setText",arg,2);
 	m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING]->Invoke("setMapBackground",SFlashVarValue(sImg));
 	m_pCurrentFlashMenuScreen = m_apFlashMenuScreens[MENUSCREEN_FRONTENDLOADING];

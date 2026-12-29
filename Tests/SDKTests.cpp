@@ -24,7 +24,9 @@
 #include "../Mods/CrysisWarsMod/Code/BorderlessWindow.h"
 #include "../Mods/CrysisWarsMod/Code/WindowGeometry.h"
 #include "../Mods/CrysisWarsMod/Code/Menus/LoadingAnimation.h"
+#include "../Mods/CrysisWarsMod/Code/Menus/MapDescription.h"
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
+#include "../Mods/CrysisWarsMod/Code/SpawnProtection.h"
 
 static_assert(__cplusplus >= 202002L);
 static_assert(std::is_standard_layout_v<SSystemInitParams>);
@@ -385,6 +387,38 @@ namespace
 		void Shutdown() { framework->order += 'g'; }
 	};
 
+	void TestSpawnProtection()
+	{
+		using cry::spawn::ProtectionSeconds;
+		CHECK(ProtectionSeconds("PowerStruggle", 2, true) == 1);
+		CHECK(ProtectionSeconds("PowerStruggle", 5, false) == 5);
+		CHECK(ProtectionSeconds("InstantAction", 5, false) == 2);
+		CHECK(ProtectionSeconds("TeamInstantAction", 5, false) == 2);
+		CHECK(ProtectionSeconds("CustomSSM", 5, true) == 5);
+		for (const auto* mode : { "InstantAction", "TeamInstantAction", "PowerStruggle", "CustomSSM" })
+			CHECK(ProtectionSeconds(mode, 0, true) == 0);
+	}
+
+	void TestMapDescription()
+	{
+		for (const auto& [source, expected] : std::initializer_list<std::pair<std::wstring_view, std::wstring_view>>{
+			{L"Location: Pier. War zone size: large (16 to 32 soldiers)  \nHold the dock.", L"Location: Pier.\nHold the dock."},
+			{L"Location: Hill. Battlefield size: small ( 8 to 16 soldiers) Same line.", L"Location: Hill. Same line."},
+			{L"War zone size: large (20-100 players)\r\nMap credits", L"Map credits"},
+			{L"Credits\\nWar zone size: small (12 to 20 soldiers)", L"Credits"},
+			{L"Dock. Taille du champ de bataille\u00a0: petite (de 8 \u00e0 16\u00a0soldats)\nBriefing.", L"Dock.\nBriefing."},
+			{L"Port. Tama\u00f1o de zona de guerra: grande (de 16 a 32 soldados) Texto.", L"Port. Texto."},
+			{L"Map by Alice", L"Map by Alice"},
+			{L"The war zone size: variable (8 to 16 soldiers) is discussed below.", L"The war zone size: variable (8 to 16 soldiers) is discussed below."},
+			{L"Battlefield size: 4 km (12 landmarks)", L"Battlefield size: 4 km (12 landmarks)"}
+		})
+		{
+			std::wstring actual(source);
+			CHECK(cry::loading::RemoveMapCapacity(actual) == (source != expected));
+			CHECK(actual == expected);
+		}
+	}
+
 	void TestLoadingAnimation()
 	{
 		using namespace cry::loading;
@@ -721,6 +755,8 @@ int main(int argc, char** argv)
 	TestBorderlessWindow();
 	TestWindowGeometry();
 	TestLoadingAnimation();
+	TestMapDescription();
+	TestSpawnProtection();
 	TestCoreStartup();
 	TestServerSlots();
 	TestServerMod();

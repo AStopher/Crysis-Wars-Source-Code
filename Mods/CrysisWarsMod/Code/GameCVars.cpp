@@ -600,7 +600,7 @@ void SCVars::InitCVars(IConsole *pConsole)
 	pVehicleQuality = pConsole->GetCVar("v_vehicle_quality");		assert(pVehicleQuality);
 
 	i_restrictItems = pConsole->RegisterString("i_restrictItems", "", 0, "List of items to restrict for this MP round", RestrictedItemsChanged );
-	pConsole->Register("g_spawnProtectionTime", &g_spawnProtectionTime, 2, 0, "Number of seconds of invulnerability after a respawn in MP");
+	pConsole->Register("g_spawnProtectionTime", &g_spawnProtectionTime, 2, 0, "Respawn invulnerability (0 disables). Patched IA/TIA use 2 seconds, PS bunkers use 1, other spawns use this value.");
 	pConsole->Register("g_roundRestartTime", &g_roundRestartTime, 30, 0, "Time until round start after minimum people join");
 
 	net_mapDownloadURL = pConsole->RegisterString("net_mapDownloadURL", "", 0, "URL for clients to download the current map");

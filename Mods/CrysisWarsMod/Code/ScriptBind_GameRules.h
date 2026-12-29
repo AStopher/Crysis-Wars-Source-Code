@@ -217,6 +217,7 @@ public:
 	int SendDamageIndicator(IFunctionHandler* pH, ScriptHandle targetId, ScriptHandle shooterId, ScriptHandle weaponId);
 
 	int IsInvulnerable(IFunctionHandler* pH, ScriptHandle playerId);
+	int GetSpawnProtectionTime(IFunctionHandler* pH, ScriptHandle spawnGroupId);
 	int SetInvulnerability(IFunctionHandler* pH, ScriptHandle playerId, bool invulnerable);
 
 	// for the power struggle tutorial

@@ -766,6 +766,9 @@
     <ClInclude Include="CoreStartup.h">
       <Filter>Game Files</Filter>
     </ClInclude>
+    <ClInclude Include="SpawnProtection.h">
+      <Filter>Game Files</Filter>
+    </ClInclude>
     <ClInclude Include="ServerSlots.h">
       <Filter>Game Files</Filter>
     </ClInclude>
@@ -935,6 +938,9 @@
       <Filter>Item Files\Weapon Files\Fire Modes</Filter>
     </ClInclude>
     <ClInclude Include="Menus\CreateGame.h">
+      <Filter>Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="Menus\MapDescription.h">
       <Filter>Menus</Filter>
     </ClInclude>
     <ClInclude Include="Menus\LoadingAnimation.h">

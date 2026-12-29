@@ -342,6 +342,7 @@
     <ClInclude Include="HitValidation.h" />
     <ClInclude Include="RocketAuthority.h" />
     <ClInclude Include="ServerSlots.h" />
+    <ClInclude Include="SpawnProtection.h" />
     <ClInclude Include="CoreStartup.h" />
     <ClInclude Include="DesktopWindow.h" />
     <ClInclude Include="BorderlessWindow.h" />
@@ -402,6 +403,7 @@
     <ClInclude Include="Melee.h" />
     <ClInclude Include="Menus\CreateGame.h" />
     <ClInclude Include="Menus\LoadingAnimation.h" />
+    <ClInclude Include="Menus\MapDescription.h" />
     <ClInclude Include="Menus\FlashMenuObject.h" />
     <ClInclude Include="Menus\FlashMenuScreen.h" />
     <ClInclude Include="Menus\GameNetworkProfile.h" />

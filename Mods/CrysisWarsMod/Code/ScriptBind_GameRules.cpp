@@ -16,6 +16,7 @@ History:
 #include "Actor.h"
 #include "Game.h"
 #include "GameCVars.h"
+#include "SpawnProtection.h"
 #include "MPTutorial.h"
 #include <ILevelSystem.h>
 #include <ServerMaps.h>
@@ -260,6 +261,7 @@ void CScriptBind_GameRules::RegisterMethods()
 	SCRIPT_REG_TEMPLFUNC(SendDamageIndicator, "shooterId");
 
 	SCRIPT_REG_TEMPLFUNC(IsInvulnerable, "playerId");
+	SCRIPT_REG_TEMPLFUNC(GetSpawnProtectionTime, "spawnGroupId");
 	SCRIPT_REG_TEMPLFUNC(SetInvulnerability, "playerId, invulnerable");
 
 	SCRIPT_REG_TEMPLFUNC(TutorialEvent, "type");
@@ -2416,6 +2418,32 @@ int CScriptBind_GameRules::IsInvulnerable(IFunctionHandler* pH, ScriptHandle pla
 }
 
 //------------------------------------------------------------------------
+int CScriptBind_GameRules::GetSpawnProtectionTime(IFunctionHandler* pH, ScriptHandle spawnGroupId)
+{
+	auto* rules = GetGameRules(pH);
+	if (!gEnv->bServer || !rules)
+		return pH->EndFunction(0);
+
+	const std::string_view mode = rules->GetEntity()->GetClass()->GetName();
+	const auto groupId = static_cast<EntityId>(spawnGroupId.n);
+	bool bunker = false;
+	if (mode == "PowerStruggle" && groupId && rules->IsSpawnGroup(groupId))
+	{
+		auto* group = gEnv->pEntitySystem->GetEntity(groupId);
+		if (group && std::string_view(group->GetClass()->GetName()) == "SpawnGroup")
+		{
+			// SpawnGroup.Server:OnInit and MakeCapturable project the configured
+			// bDefault and bCapturable properties into these live boolean fields.
+			auto* script = group->GetScriptTable();
+			bool capturable = false;
+			bool defaultGroup = false;
+			bunker = script && script->GetValue("capturable", capturable) && capturable &&
+				script->GetValue("default", defaultGroup) && !defaultGroup;
+		}
+	}
+	return pH->EndFunction(cry::spawn::ProtectionSeconds(mode, g_pGameCVars->g_spawnProtectionTime, bunker));
+}
+
 int CScriptBind_GameRules::SetInvulnerability(IFunctionHandler* pH, ScriptHandle playerId, bool invulnerable)
 {
 	if(!gEnv->bServer)
