@@ -502,6 +502,7 @@ public:
 
 	//HUDSoundImpl
 	void PlaySound(ESound eSound, bool play = true);
+	void DiscardTransientSounds();
 	void PlayStatusSound(const char* identifier, bool forceSuitSound = false);
 	//~HUDSoundImpl
 
@@ -805,7 +806,7 @@ private:
 	THUDObjectiveList m_hudObjectivesList;
 
 	//this is a list of sound ids to be able to stop them
-	tSoundID m_soundIDs[ESound_Hud_Last];
+	tSoundID m_soundIDs[ESound_Hud_Last]{};
 
 	//cinematic bar
 	enum HUDCineState

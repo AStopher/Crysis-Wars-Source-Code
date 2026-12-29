@@ -420,6 +420,8 @@ int CGame::Update(bool haveFocus, unsigned int updateFlags)
 	if (m_hasAudioFocus && (m_audioFocusLossPending || !haveFocus))
 	{
 		m_hasAudioFocus = false;
+		if (m_pHUD)
+			m_pHUD->DiscardTransientSounds();
 		if (auto* rules = GetGameRules())
 			rules->DiscardQueuedAnnouncements();
 	}

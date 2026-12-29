@@ -4,9 +4,53 @@
 #include "../Actor.h"
 #include "../Game.h"
 
+namespace
+{
+	bool IsTransientFeedback(ESound sound)
+	{
+		// Short notifications that can arrive during background game updates.
+		switch (sound)
+		{
+		case ESound_BuyBeep:
+		case ESound_BuyError:
+		case ESound_ObjectiveUpdate:
+		case ESound_ObjectiveComplete:
+		case ESound_TemperatureBeep:
+		case ESound_SpecialHitFeedback:
+			return true;
+		default:
+			return false;
+		}
+	}
+}
+
+void CHUD::DiscardTransientSounds()
+{
+	if (!gEnv->pSoundSystem)
+		return;
+
+	for (int i = ESound_Hud_First + 1; i < ESound_Hud_Last; ++i)
+	{
+		const tSoundID id = m_soundIDs[i];
+		if (id == INVALID_SOUNDID || !IsTransientFeedback(static_cast<ESound>(i)))
+			continue;
+		ISound* sound = gEnv->pSoundSystem->GetSound(id);
+		if (!sound || sound->GetId() != id || sound->GetSemantic() != eSoundSemantic_HUD)
+		{
+			m_soundIDs[i] = INVALID_SOUNDID;
+			continue;
+		}
+		if (!(sound->GetFlags() & FLAG_SOUND_LOOP))
+		{
+			m_soundIDs[i] = INVALID_SOUNDID;
+			sound->Stop(ESoundStopMode_AtOnce);
+		}
+	}
+}
+
 void CHUD::PlaySound(ESound eSound, bool play)
 {
-	if(!gEnv->pSoundSystem)
+	if (!gEnv->pSoundSystem || (play && !g_pGame->HasAudioFocus() && IsTransientFeedback(eSound)))
 		return;
 
 	const char *szSound = NULL;
