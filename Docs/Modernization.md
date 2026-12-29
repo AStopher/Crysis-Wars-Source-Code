@@ -24,6 +24,18 @@ The node allocator uses typed pointer updates for list heads, free blocks and th
 
 ## Further refactoring
 
+### Multiplayer profiling
+
+The tactical map now reuses its icon buffer. In an isolated Mesa listen game with 16 visible icons, the old buffer grew on all 854 measured updates and the new one grew on none of 851 updates after warm-up. Ordered icon identities were unchanged. Compare a fixed camera and matching polygon counts before drawing conclusions about whole-frame performance. Use a separate run for the engine profiler, whose nested timings overlap.
+
+For renderer profiling, the retail D3D9 device is available through `IRenderer::EF_Query(EFQ_D3DDevice)`. Timestamp, frequency and disjoint queries worked on the tested Windows 11 system. The existing game device did not expose `IDirect3DDevice9On12`. The SDK provides no verified hook for choosing the underlying device when the retail renderer creates it.
+
+### Release builds
+
+Build release binaries from a clean checkout or run the Visual Studio **Rebuild** target for each module configuration. After an MSVC C1902 symbol-manager failure in the local build, dependency records for 164 translation units omitted their headers while their old object files remained on disk. A later incremental build linked a caller that still allocated the previous, smaller `CHUDRadar`. Rebuild the affected configuration after fixing that compiler error. Keep a snapshot of the last tested release outside the build directories.
+
+### Next code reviews
+
 * Add reproducible host tests for startup, save sections, map changes and shutdown before changing the engine-facing interfaces.
 * Move more internal owners to RAII in small subsystems. Keep borrowed engine objects and reference-counted engine handles distinct. Check shutdown order in the game after each conversion.
 * Add bounds and lifetime tests for script arguments, console variables and UI buffers. Keep network field widths and serialization order stable.

@@ -85,7 +85,7 @@ Running either command twice is safe. A conflicting backup, changed replacement 
 
 ## Desktop controls
 
-WarsLauncher declares the game’s legacy Windows scaling mode at startup. This keeps the window and Flash menus on the same scale when switching display modes on a high-DPI desktop.
+WarsLauncher uses per-monitor DPI awareness. Windowed resolutions are measured in physical pixels. On a Windows 11 display at 125% scaling, the 1024×768 Graphics setting produced a 1024×768 client on both Direct3D 9 and Direct3D 10.
 
 In the rebuilt base game, open **Options → System Settings → Graphics** to choose a render resolution. Check **Fullscreen**, select **Apply**, and confirm the change. Direct3D 9 and Direct3D 10 fill the monitor using a borderless window. The renderer keeps the selected resolution and presents the image across the monitor. Clearing **Fullscreen** centers the decorated window in the work area of the monitor that was displaying the game.
 
