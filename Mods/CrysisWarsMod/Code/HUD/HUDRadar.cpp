@@ -1613,6 +1613,8 @@ void CHUDRadar::ComputeMiniMapResolution()
 //------------------------------------------------------------------------
 void CHUDRadar::OnLoadingComplete(ILevel *pLevel)
 {
+	// Release the previous map's peak allocation.
+	std::vector<double>().swap(m_mapIconBuffer);
 	if(!pLevel)
 	{
 		if(gEnv->pSystem->IsEditor())
@@ -1804,8 +1806,6 @@ void CHUDRadar::RenderMapOverlay()
 	//LoadMiniMap(m_currentLevel);
 
 	m_possibleOnScreenObjectives.resize(0);
-	//double array buffer for flash transfer optimization
-	std::vector<double> entityValues;
 	int numOfValues = 0;
 	//array of text strings
 	std::map<EntityId, string> textOnMap;
@@ -1823,6 +1823,10 @@ void CHUDRadar::RenderMapOverlay()
 	CActor *pActor = static_cast<CActor *>(gEnv->pGame->GetIGameFramework()->GetClientActor());
 	if(!pActor ||!pGameRules)
 		return;
+
+	// A Flash callback can reenter the HUD. Each active call owns its buffer.
+	std::vector<double> entityValues;
+	entityValues.swap(m_mapIconBuffer);
 
 	EntityId iOnScreenObjective = g_pGame->GetHUD()->GetOnScreenObjective();
 	if(iOnScreenObjective)
@@ -2253,6 +2257,8 @@ void CHUDRadar::RenderMapOverlay()
 		SFlashVarValue args[2] = {itText->first, itText->second.c_str()};
 		m_flashMap->Invoke("Root.PDAArea.Map_M.MapArea.setText", args, 2);
 	}
+	entityValues.clear();
+	entityValues.swap(m_mapIconBuffer);
 }
 
 //-----------------------------------------------------------------------------------------------------
@@ -2732,17 +2738,7 @@ FlashRadarType CHUDRadar::GetSynchedEntityType(int type)
 
 int CHUDRadar::FillUpDoubleArray(std::vector<double> *doubleArray, double a, double b, double c, double d, double e, double f, double g, double h, double i, double j, double k)
 {
-	doubleArray->push_back(a);
-	doubleArray->push_back(b);
-	doubleArray->push_back(c);
-	doubleArray->push_back(d);
-	doubleArray->push_back(e);
-	doubleArray->push_back(f);
-	doubleArray->push_back(g);
-	doubleArray->push_back(h);
-	doubleArray->push_back(i);
-	doubleArray->push_back(j);
-	doubleArray->push_back(k);
+	doubleArray->insert(doubleArray->end(), {a, b, c, d, e, f, g, h, i, j, k});
 
 	return 11;
 }
@@ -2801,6 +2797,7 @@ void CHUDRadar::GetMemoryStatistics(ICrySizer * s)
 	s->AddContainer(m_entitiesOnRadar);
 	s->AddContainer(m_soundsOnRadar);
 	s->AddContainer(m_buildingsOnRadar);
+	s->AddContainer(m_mapIconBuffer);
 	s->AddContainer(m_missionObjectives);
 	for (std::map<EntityId, RadarObjective>::iterator iter = m_missionObjectives.begin(); iter != m_missionObjectives.end(); ++iter)
 		s->Add(iter->second.text);

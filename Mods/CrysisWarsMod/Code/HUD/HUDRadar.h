@@ -342,6 +342,7 @@ private:
 	int m_mapRadarRadius[NUM_MAP_TEXTURES];
 	//player coords helper for MP
 	string m_lastPlayerCoords;
+	std::vector<double> m_mapIconBuffer;
 };
 
 //-----------------------------------------------------------------------------------------------------
