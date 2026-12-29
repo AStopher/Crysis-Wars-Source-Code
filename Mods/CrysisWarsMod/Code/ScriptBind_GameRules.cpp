@@ -87,6 +87,7 @@ void CScriptBind_GameRules::RegisterMethods()
 
 	SCRIPT_REG_TEMPLFUNC(IsServer, "");
 	SCRIPT_REG_TEMPLFUNC(IsClient, "");
+	SCRIPT_REG_TEMPLFUNC(HasAudioFocus, "");
 	SCRIPT_REG_TEMPLFUNC(CanCheat, "");
 
 	SCRIPT_REG_TEMPLFUNC(SpawnPlayer, "channelId, name, className, pos, angles");
@@ -312,6 +313,11 @@ int CScriptBind_GameRules::IsServer(IFunctionHandler *pH)
 }
 
 //------------------------------------------------------------------------
+int CScriptBind_GameRules::HasAudioFocus(IFunctionHandler *pH)
+{
+	return pH->EndFunction(g_pGame->HasAudioFocus());
+}
+
 int CScriptBind_GameRules::IsClient(IFunctionHandler *pH)
 {
 	CGameRules *pGameRules=GetGameRules(pH);

@@ -57,6 +57,49 @@ struct CGameRules::SServerMod
 };
 #endif
 
+namespace
+{
+	// Keep the existing queue and its foreground ordering, gaps and completion callbacks.
+	// Install on the rules instance so a listen server keeps processing capture events.
+	bool InstallAnnouncementFocus(IScriptSystem* scripts, IScriptTable* rules)
+	{
+		static constexpr char adapter[] = R"lua(
+local rules = ...
+local enqueue = rules.QueueVoice
+function rules:QueueVoice(...)
+	if self.game:HasAudioFocus() then
+		return enqueue(self, ...)
+	end
+end
+function rules:SDKDiscardQueuedAnnouncements()
+	local front = self.voiceBusy and self.voiceQueue and self.voiceQueue[1]
+	if front and front.soundId then
+		Sound.StopSound(front.soundId)
+	end
+	self:ClearVoiceQueue()
+end
+)lua";
+
+		// Compile only the constant above and pass the instance directly into the chunk.
+		HSCRIPTFUNCTION install = nullptr;
+		if (!scripts->BeginCall("loadstring"))
+			return false;
+		scripts->PushFuncParam(adapter);
+		scripts->PushFuncParam("SDK announcement focus");
+		if (!scripts->EndCall(install) || !install)
+			return false;
+		const bool installed = Script::Call(scripts, install, rules);
+		scripts->ReleaseFunc(install);
+		return installed;
+	}
+}
+
+void CGameRules::DiscardQueuedAnnouncements()
+{
+	if (m_script.GetPtr() && m_script->GetValueType("SDKDiscardQueuedAnnouncements") == svtFunction)
+		Script::CallMethod(m_script.GetPtr(), "SDKDiscardQueuedAnnouncements");
+}
+
 DbgPlotter	g_dbgPlotter;
 
 int CGameRules::s_invulnID = 0;
@@ -164,6 +207,15 @@ bool CGameRules::Init( IGameObject * pGameObject )
   
 	m_pGameFramework->GetIGameRulesSystem()->SetCurrentGameRules(this);
 	g_pGame->GetGameRulesScriptBind()->AttachTo(this);
+	if (gEnv->bClient && !m_pSystem->IsDedicated() && m_script->GetValueType("QueueVoice") == svtFunction &&
+	    m_script->GetValueType("ClearVoiceQueue") == svtFunction &&
+	    m_script->GetValueType("SDKDiscardQueuedAnnouncements") == svtNull)
+	{
+		if (!InstallAnnouncementFocus(m_pScriptSystem, m_script.GetPtr()))
+			GameWarning("Could not install announcement audio focus handling");
+		else if (!g_pGame->HasAudioFocus())
+			DiscardQueuedAnnouncements();
+	}
 	if (cry::maps::HasSetupContext())
 		cry::maps::InstallSetup(*m_pScriptSystem);
 

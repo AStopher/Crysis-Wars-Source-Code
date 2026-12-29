@@ -40,6 +40,7 @@ public:
 
 	int IsServer(IFunctionHandler *pH);
 	int IsClient(IFunctionHandler *pH);
+	int HasAudioFocus(IFunctionHandler *pH);
 	int CanCheat(IFunctionHandler *pH);
 
 	int SpawnPlayer(IFunctionHandler *pH, int channelId, const char *name, const char *className, Vec3 pos, Vec3 angles);

@@ -409,8 +409,26 @@ bool CGame::CompleteInit()
 	return true;
 }
 
+bool CGame::HasAudioFocusFor(std::chrono::seconds duration) const
+{
+	return HasAudioFocus() && std::chrono::steady_clock::now() - m_audioFocusSince >= duration;
+}
+
 int CGame::Update(bool haveFocus, unsigned int updateFlags)
 {
+	// PreUpdate can deliver objective changes to the local game rules.
+	if (m_hasAudioFocus && (m_audioFocusLossPending || !haveFocus))
+	{
+		m_hasAudioFocus = false;
+		if (auto* rules = GetGameRules())
+			rules->DiscardQueuedAnnouncements();
+	}
+	m_audioFocusLossPending = false;
+	if (haveFocus && !m_hasAudioFocus)
+	{
+		m_audioFocusSince = std::chrono::steady_clock::now();
+		m_hasAudioFocus = true;
+	}
 	bool bRun = m_pFramework->PreUpdate( haveFocus, updateFlags );
 	float frameTime = gEnv->pTimer->GetFrameTime();
 

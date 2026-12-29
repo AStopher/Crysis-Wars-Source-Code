@@ -18,6 +18,7 @@
 # pragma once
 #endif
 
+#include <chrono>
 #include <memory>
 #include <IGame.h>
 #include <IGameFramework.h>
@@ -162,6 +163,9 @@ public:
 
 	CGameActions&	Actions() const {	return *m_pGameActions;	};
 
+	void NotifyAudioFocusLoss() { m_audioFocusLossPending = true; }
+	bool HasAudioFocus() const { return m_hasAudioFocus && !m_audioFocusLossPending; }
+	bool HasAudioFocusFor(std::chrono::seconds duration) const;
 	CGameRules *GetGameRules() const;
 	CBulletTime *GetBulletTime() const;
 	CSoundMoods *GetSoundMoods() const;
@@ -290,6 +294,9 @@ protected:
 	TLevelMapMap m_mapNames;
 
 	CDownloadTask					*m_pDownloadTask;
+	bool m_hasAudioFocus = true;
+	bool m_audioFocusLossPending = false;
+	std::chrono::steady_clock::time_point m_audioFocusSince = std::chrono::steady_clock::now();
 };
 
 extern CGame *g_pGame;

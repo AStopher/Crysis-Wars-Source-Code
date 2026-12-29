@@ -1196,7 +1196,10 @@ void CPlayer::UpdateSounds(float fFrameTime)
 	if(IsClient())
 	{
 		bool bConcentration = false;
-		if(STANCE_CROUCH == m_stance || STANCE_PRONE == m_stance || m_stats.inRest > 8.0f)
+		// Only foreground idle time should trigger the quieter concentration mix.
+		constexpr std::chrono::seconds idleThreshold{8};
+		const bool idleListening = m_stats.inRest > idleThreshold.count() && g_pGame->HasAudioFocusFor(idleThreshold);
+		if(STANCE_CROUCH == m_stance || STANCE_PRONE == m_stance || idleListening)
 		{
 			bConcentration = true;
 		}

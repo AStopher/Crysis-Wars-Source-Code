@@ -218,6 +218,8 @@ public:
 	virtual void GetMemoryStatistics(ICrySizer * s);
 	//~IGameObjectExtension
 
+	void DiscardQueuedAnnouncements();
+
 	// IViewSystemListener
 	virtual bool OnBeginCutScene(IAnimSequence* pSeq, bool bResetFX);
 	virtual bool OnEndCutScene(IAnimSequence* pSeq);

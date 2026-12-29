@@ -114,7 +114,12 @@ namespace
 				break;
 			case WM_SETFOCUS:
 			case WM_KILLFOCUS:
-				if (message == WM_KILLFOCUS) ReleaseInput(window);
+				if (message == WM_KILLFOCUS)
+				{
+					ReleaseInput(window);
+					// A blocking load can pump loss and regain between game updates.
+					if (g_pGame) g_pGame->NotifyAudioFocusLoss();
+				}
 				dispatch(ESYSTEM_EVENT_CHANGE_FOCUS, message == WM_SETFOCUS);
 				break;
 			case WM_MOVE:
