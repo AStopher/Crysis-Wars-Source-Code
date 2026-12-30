@@ -5,6 +5,7 @@
 
 #include "MPHub.h"
 #include "HttpsMap.h"
+#include "MapPack.h"
 #include "MultiplayerMenu.h"
 #include "QuickGame.h"
 #include "GameNetworkProfile.h"
@@ -1611,13 +1612,17 @@ void CMPHub::OnDownloadFinished(int result, const char* fileName)
 	case eDS_Done:
 		{
 			auto* pak = gEnv->pSystem->GetIPak();
-			const int extracted = pak && fileName ? pak->ExtractPack(fileName) : 0;
+			const bool https = cry::downloads::Protocol(target->url) == cry::downloads::Scheme::https;
+			int extracted = 0;
+			if (pak && fileName)
+				extracted = https ? cry::downloads::ExtractHttpsMap(*pak, fileName) : pak->ExtractPack(fileName);
 			if (extracted != 1)
 			{
 				pLocMan->LocalizeLabel(extracted == ENOSPC ? "@md_specific11" : "@md_specific12", subError);
 				break;
 			}
-			pak->RemoveFile(fileName);
+			// The HTTPS worker removes its own file when this callback returns.
+			if (!https) pak->RemoveFile(fileName);
 
 			auto* framework = g_pGame->GetIGameFramework();
 			const auto installed = cry::downloads::VerifyInstalledMap(

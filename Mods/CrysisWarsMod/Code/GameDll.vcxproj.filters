@@ -721,6 +721,9 @@
     <ClInclude Include="HttpsMap.h">
       <Filter>Game Files</Filter>
     </ClInclude>
+    <ClInclude Include="MapPack.h">
+      <Filter>Game Files</Filter>
+    </ClInclude>
     <ClInclude Include="DownloadTask.h">
       <Filter>Game Files</Filter>
     </ClInclude>

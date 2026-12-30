@@ -321,6 +321,7 @@
     <ClInclude Include="Detonate.h" />
     <ClInclude Include="DownloadTask.h" />
     <ClInclude Include="HttpsMap.h" />
+    <ClInclude Include="MapPack.h" />
     <ClInclude Include="EMPField.h" />
     <ClInclude Include="Environment\BattleDust.h" />
     <ClInclude Include="Environment\FlowTornado.h" />

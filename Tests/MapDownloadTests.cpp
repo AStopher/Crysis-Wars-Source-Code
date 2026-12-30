@@ -1,7 +1,9 @@
 #include "../Mods/CrysisWarsMod/Code/HttpsMap.h"
+#include "../Mods/CrysisWarsMod/Code/MapPack.h"
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -54,6 +56,51 @@ namespace
     {
         std::istringstream stream(data);
         return CheckArchive(stream, map);
+    }
+
+    void CheckMapPack()
+    {
+        struct Pak
+        {
+            enum { FLAGS_PATH_REAL = 1 << 16, g_nMaxPath = 2048 };
+            std::string archive = "C:/fixture/Levels/map-1-1.zip", calls;
+            bool opened = true, closed = true, throws = false;
+            int result = 1;
+            bool OpenPack(const char* binding, const char* name, unsigned flags)
+            {
+                REQUIRE(archive == name && binding == archive + '/' && flags == FLAGS_PATH_REAL);
+                calls += 'O';
+                return opened;
+            }
+            int ExtractPack(const char* name)
+            {
+                REQUIRE(archive == name);
+                calls += 'E';
+                if (throws) throw std::runtime_error("fixture");
+                return result;
+            }
+            bool ClosePack(const char* name, unsigned flags)
+            {
+                REQUIRE(archive == name && flags == FLAGS_PATH_REAL);
+                calls += 'C';
+                return closed;
+            }
+        } pak;
+        auto run = [&] { pak.calls.clear(); return ExtractHttpsMap(pak, pak.archive.c_str()); };
+        REQUIRE(run() == 1 && pak.calls == "OEC");
+        pak.result = ENOSPC;
+        REQUIRE(run() == ENOSPC && pak.calls == "OEC");
+        pak.throws = true;
+        REQUIRE(run() == 0 && pak.calls == "OEC");
+        pak.throws = false;
+        pak.result = 1;
+        pak.closed = false;
+        REQUIRE(run() == 0 && pak.calls == "OEC");
+        pak.opened = false;
+        REQUIRE(run() == 0 && pak.calls == "O");
+        pak.archive.assign(Pak::g_nMaxPath, 'a');
+        REQUIRE(run() == 0 && pak.calls.empty());
+        REQUIRE(ExtractHttpsMap(pak, nullptr) == 0 && pak.calls.empty());
     }
 
     Result Await(HttpsMap& download)
@@ -201,6 +248,7 @@ namespace
 
 void TestMapDownloads(int argc, char** argv)
 {
+    CheckMapPack();
     CheckOffline();
     CheckHandoff();
     if (argc == 1) return;
