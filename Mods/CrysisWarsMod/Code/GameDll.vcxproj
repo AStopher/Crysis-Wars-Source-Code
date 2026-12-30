@@ -403,6 +403,7 @@
     <ClInclude Include="Melee.h" />
     <ClInclude Include="Menus\CreateGame.h" />
     <ClInclude Include="Menus\LoadingAnimation.h" />
+    <ClInclude Include="Menus\DisplayFormats.h" />
     <ClInclude Include="Menus\MapDescription.h" />
     <ClInclude Include="Menus\FlashMenuObject.h" />
     <ClInclude Include="Menus\FlashMenuScreen.h" />
@@ -410,6 +411,7 @@
     <ClInclude Include="Menus\MovieManager.h" />
     <ClInclude Include="Menus\MPHub.h" />
     <ClInclude Include="Menus\MPLobbyUI.h" />
+    <ClInclude Include="Menus\ServerListOrder.h" />
     <ClInclude Include="Menus\MultiplayerMenu.h" />
     <ClInclude Include="Menus\OptionsManager.h" />
     <ClInclude Include="Menus\QuickGame.h" />

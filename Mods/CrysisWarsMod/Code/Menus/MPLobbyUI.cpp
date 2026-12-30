@@ -295,10 +295,6 @@ struct SMPServerList
     int idx = GetServerIdxById(srv.m_serverId);
     if(idx!=-1)
     {
-      int ping = m_allServers[idx].m_ping;
-      //if(srv.m_ping != 9999)
-      ping = srv.m_ping;
-      
       if(srv.m_favorite != m_allServers[idx].m_favorite)
       {
         if(!srv.m_favorite)
@@ -315,20 +311,20 @@ struct SMPServerList
           AddToRecent(idx);
       }
     
-      if(srv.m_numPlayers != m_allServers[idx].m_numPlayers || srv.m_maxPlayers != m_allServers[idx].m_maxPlayers)
+      if(srv.m_numPlayers != m_allServers[idx].m_numPlayers || srv.m_maxPlayers != m_allServers[idx].m_maxPlayers ||
+         srv.m_ping != m_allServers[idx].m_ping)
         m_dirty = true;
       m_allServers[idx] = srv;
-      
-      m_allServers[idx].m_ping = ping;
     }
   }
 
   void UpdatePing(int id, int ping)
   {
     int idx = GetServerIdxById(id);
-    if(idx != -1)
+    if(idx != -1 && m_allServers[idx].m_ping != ping)
     {
       m_allServers[idx].m_ping = ping;
+      m_dirty = true;
     }
   }
 
@@ -436,62 +432,6 @@ struct SMPServerList
     return idx>=m_startIndex && idx<min(int(m_all.size()),m_startIndex+m_visibleCount);
   }
   
-  struct SSort 
-  {
-    SSort(const SMPServerList& sl):m_sl(sl)
-    {
-    }
-
-    bool operator()(int i, int j)const//SORT!
-    {
-      int less = -1;
-      switch(m_sl.m_sortcolumn)
-      {
-      case eSC_name:
-				{
-					bool fn = !m_sl.m_allServers[i].m_hostName.empty();
-					bool sn = !m_sl.m_allServers[j].m_hostName.empty();
-					if(!fn && !sn)
-						less = -1;
-					else if(fn && sn)
-						less = (m_sl.m_allServers[i].m_hostName < m_sl.m_allServers[j].m_hostName)?1:0;
-					else
-						less = (fn && !sn)?1:0;
-				}
-				break;
-      case eSC_ping:
-        less = (m_sl.m_allServers[i].m_ping < m_sl.m_allServers[j].m_ping)?1:0;
-        break;
-      case eSC_players:
-        less = (m_sl.m_allServers[i].m_numPlayers < m_sl.m_allServers[j].m_numPlayers)?1:0;
-        break;
-      case eSC_map:
-        less = (m_sl.m_allServers[i].m_mapName < m_sl.m_allServers[j].m_mapName)?1:0;
-        break;
-      case eSC_mode:
-        less = (m_sl.m_allServers[i].m_gameType < m_sl.m_allServers[j].m_gameType)?1:0;
-        break;
-      case eSC_private:
-        less = (m_sl.m_allServers[i].m_private && !m_sl.m_allServers[j].m_private)?1:0;
-        break;
-      case eSC_favorite:
-        less = (m_sl.m_allServers[i].m_favorite && !m_sl.m_allServers[j].m_favorite)?1:0;
-        break;
-      case eSC_official:
-        less = (m_sl.m_allServers[i].m_official && !m_sl.m_allServers[j].m_official)?1:0;
-        break;
-      case eSC_anticheat:
-        less = (m_sl.m_allServers[i].m_anticheat && !m_sl.m_allServers[j].m_anticheat)?1:0;
-        break;
-      }
-      if(less == -1)
-        less = (m_sl.m_allServers[i].m_publicIP<m_sl.m_allServers[j].m_publicIP)?1:0;
-
-      return m_sl.m_sorttype==eST_ascending?(less!=0):(less==0);
-    }
-    const SMPServerList& m_sl;
-  };
-
   void DoFilter(CMPLobbyUI::SServerFilter* filter)
   {
     m_all.resize(0);
@@ -541,7 +481,10 @@ struct SMPServerList
         }
     }
     
-    std::stable_sort(m_all.begin(),m_all.end(),SSort(*this));
+    const cry::lobby::ServerListOrder order{m_sortcolumn, m_sorttype};
+    std::stable_sort(m_all.begin(), m_all.end(), [&](int i, int j) {
+      return order(m_allServers[i], m_allServers[j]);
+    });
 
     if(m_selectedServer != -1)
     {

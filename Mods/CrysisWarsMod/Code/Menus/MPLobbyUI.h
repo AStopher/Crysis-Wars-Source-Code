@@ -22,26 +22,7 @@ History:
 #include "INetwork.h"
 #include "INetworkService.h"
 #include "MPHub.h"
-
-enum ESortColumn
-{
-  eSC_none,
-  eSC_name,
-  eSC_ping,
-  eSC_players,
-  eSC_map,
-  eSC_mode,
-  eSC_private,
-  eSC_favorite,
-  eSC_official,
-  eSC_anticheat,
-};
-
-enum ESortType
-{
-  eST_ascending,
-  eST_descending
-};
+#include "ServerListOrder.h"
 
 enum EChatCategory
 {

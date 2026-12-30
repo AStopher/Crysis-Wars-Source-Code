@@ -21,7 +21,9 @@ History:
 
 #include "FlashMenuObject.h"
 #include "FlashMenuScreen.h"
+#include "DisplayFormats.h"
 #include "MapDescription.h"
+#include <cstdio>
 #include "IGameFramework.h"
 #include "IPlayerProfiles.h"
 #include "IUIDraw.h"
@@ -2126,16 +2128,8 @@ void CFlashMenuObject::HandleFSCommand(const char *szCommand,const char *szArgs)
 	}
 	else if(!strcmp(szCommand, "SetTemporaryResolution"))
 	{
-		CryFixedStringT<32> resolution(szArgs);
-		int pos = resolution.find('x');
-		if(pos != CryFixedStringT<64>::npos)
-		{
-			CryFixedStringT<32> width = resolution.substr(0, pos);
-			CryFixedStringT<32> height = resolution.substr(pos+1, resolution.size());
-			m_tempWidth = atoi(width.c_str());
-			m_tempHeight = atoi(height.c_str());
-		}
-		SetAntiAliasingModes();
+		if (szArgs && cry::desktop::ParseSize(szArgs, m_tempWidth, m_tempHeight))
+			SetAntiAliasingModes();
 	}
 	else if(!strcmp(szCommand,"BtnCallBack"))
 	{
@@ -3609,38 +3603,12 @@ void CFlashMenuObject::SetDisplayFormats()
 
 	m_pCurrentFlashMenuScreen->Invoke("clearResolutionList");
 
-	SDispFormat *formats = NULL;
-	int numFormats = gEnv->pRenderer->EnumDisplayFormats(NULL);
-	if(numFormats)
+	for (const auto& mode : cry::desktop::MenuResolutions(*gEnv->pRenderer))
 	{
-		formats = new SDispFormat[numFormats];
-		gEnv->pRenderer->EnumDisplayFormats(formats);
+		char label[32];
+		std::snprintf(label, sizeof(label), "%dx%d", mode.width, mode.height);
+		m_pCurrentFlashMenuScreen->Invoke("addResolution", label);
 	}
-
-	int lastWidth, lastHeight;
-	lastHeight = lastWidth = -1;
-
-	char buffer[64];
-	for(int i = 0; i < numFormats; ++i)
-	{
-		if(lastWidth == formats[i].m_Width && lastHeight == formats[i].m_Height) //only pixel resolution, don't care about color
-			continue;
-		if(formats[i].m_Width < 800)
-			continue;
-
-		itoa(formats[i].m_Width, buffer, 10);
-		string command(buffer);
-		command.append("x");
-		itoa(formats[i].m_Height, buffer, 10);
-		command.append(buffer);
-		m_pCurrentFlashMenuScreen->Invoke("addResolution", command.c_str());
-
-		lastHeight = formats[i].m_Height;
-		lastWidth = formats[i].m_Width;
-	}
-
-	if(formats)
-		delete[] formats;
 }
 
 //-----------------------------------------------------------------------------------------------------

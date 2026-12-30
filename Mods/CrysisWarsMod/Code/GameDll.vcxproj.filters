@@ -943,6 +943,9 @@
     <ClInclude Include="Menus\MapDescription.h">
       <Filter>Menus</Filter>
     </ClInclude>
+    <ClInclude Include="Menus\DisplayFormats.h">
+      <Filter>Menus</Filter>
+    </ClInclude>
     <ClInclude Include="Menus\LoadingAnimation.h">
       <Filter>Menus</Filter>
     </ClInclude>
@@ -962,6 +965,9 @@
       <Filter>Menus</Filter>
     </ClInclude>
     <ClInclude Include="Menus\MPLobbyUI.h">
+      <Filter>Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="Menus\ServerListOrder.h">
       <Filter>Menus</Filter>
     </ClInclude>
     <ClInclude Include="Menus\MultiplayerMenu.h">

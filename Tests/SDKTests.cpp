@@ -23,8 +23,10 @@
 #include "../Mods/CrysisWarsMod/Code/DesktopWindow.h"
 #include "../Mods/CrysisWarsMod/Code/BorderlessWindow.h"
 #include "../Mods/CrysisWarsMod/Code/WindowGeometry.h"
+#include "../Mods/CrysisWarsMod/Code/Menus/DisplayFormats.h"
 #include "../Mods/CrysisWarsMod/Code/Menus/LoadingAnimation.h"
 #include "../Mods/CrysisWarsMod/Code/Menus/MapDescription.h"
+#include "../Mods/CrysisWarsMod/Code/Menus/ServerListOrder.h"
 #include "../Mods/CrysisWarsMod/Code/ServerSlots.h"
 #include "../Mods/CrysisWarsMod/Code/SpawnProtection.h"
 
@@ -536,6 +538,63 @@ namespace
 		return DefWindowProcW(window, message, wparam, lparam);
 	}
 
+	void TestDisplayFormats()
+	{
+		using cry::desktop::DisplayMode;
+		using cry::desktop::MenuResolutions;
+		struct RendererFixture
+		{
+			std::vector<SDispFormat> formats;
+			int capacity = 0, written = 0, fillCalls = 0;
+			int EnumDisplayFormats(SDispFormat* buffer)
+			{
+				if (!buffer)
+					return capacity;
+				++fillCalls;
+				CHECK(static_cast<int>(formats.size()) <= capacity);
+				std::copy(formats.begin(), formats.end(), buffer);
+				return written;
+			}
+		};
+
+		// The retail D3D9 renderer reported each of these sizes in two formats.
+		const std::vector<DisplayMode> nativeSizes{
+			{800,600}, {1024,768}, {1152,864}, {1280,600}, {1280,720}, {1280,768},
+			{1280,800}, {1280,960}, {1280,1024}, {1360,768}, {1366,768}, {1400,1050},
+			{1440,900}, {1600,900}, {1680,1050}, {1920,1080}
+		};
+		RendererFixture retail{{{640,480,8}, {640,480,10}}};
+		for (const auto& mode : nativeSizes)
+			for (const int bpp : {8, 10})
+				retail.formats.push_back({mode.width, mode.height, bpp});
+		retail.capacity = retail.written = static_cast<int>(retail.formats.size());
+		CHECK(MenuResolutions(retail) == nativeSizes);
+
+		RendererFixture interleaved{{
+			{3440,1440,8}, {3840,2160,8}, {3440,1440,10}, {3840,1600,8},
+			{3840,2160,10}, {640,480,8}, {1920,0,8}, {1920,16385,8}, {5120,1440,10}
+		}};
+		interleaved.capacity = interleaved.written = static_cast<int>(interleaved.formats.size());
+		const std::vector<DisplayMode> expected{{3440,1440}, {3840,2160}, {3840,1600}, {5120,1440}};
+		CHECK(MenuResolutions(interleaved) == expected);
+		interleaved.written = 2;
+		CHECK(MenuResolutions(interleaved) == std::vector<DisplayMode>(expected.begin(), expected.begin() + 2));
+		for (int invalid : {0, -1, interleaved.capacity + 1})
+		{
+			interleaved.written = invalid;
+			CHECK(MenuResolutions(interleaved).empty());
+		}
+		RendererFixture empty;
+		CHECK(MenuResolutions(empty).empty() && empty.fillCalls == 0);
+		empty.capacity = -1;
+		CHECK(MenuResolutions(empty).empty() && empty.fillCalls == 0);
+
+		int width = 0, height = 0;
+		CHECK(cry::desktop::ParseSize("3840x2160", width, height));
+		CHECK(!cry::desktop::ParseSize("3440x1440abc", width, height));
+		CHECK(width == 3840 && height == 2160);
+	}
+
 	void TestWindowGeometry()
 	{
 		// All windows stay hidden. Use real non-client margins at the test machine's DPI.
@@ -604,6 +663,43 @@ namespace
 			CHECK(DestroyWindow(other));
 		}
 		CHECK(DestroyWindow(window) && UnregisterClassW(wc.lpszClassName, wc.hInstance));
+	}
+
+	void TestServerListOrder()
+	{
+		struct Row
+		{
+			std::string_view m_hostName;
+			unsigned m_publicIP;
+			int m_numPlayers, m_ping;
+			std::string_view m_mapName{}, m_gameType{};
+			bool m_private{}, m_favorite{}, m_official{}, m_anticheat{};
+		};
+		const Row rows[] = {
+			{"Beta", 2, 128, 10000}, {"", 3, 0, 23}, {"Alpha", 7, 7, 23},
+			{"Beta", 1, 128, 10000}, {"", 3, 0, 9999}, {"", 1, 128, -1}
+		};
+		auto check = [&](ESortColumn column, ESortType direction, std::vector<int> expected) {
+			cry::lobby::ServerListOrder before{column, direction};
+			std::vector<int> indices{0, 1, 2, 3, 4, 5};
+			for (const auto& a : rows)
+			{
+				CHECK(!before(a, a));
+				for (const auto& b : rows)
+					CHECK(!before(a, b) || !before(b, a));
+			}
+			std::stable_sort(indices.begin(), indices.end(), [&](int i, int j) { return before(rows[i], rows[j]); });
+			CHECK(indices == expected);
+		};
+		check(eSC_name, eST_ascending, {2, 0, 3, 5, 1, 4});
+		check(eSC_name, eST_descending, {1, 4, 5, 0, 3, 2});
+		check(eSC_ping, eST_ascending, {5, 1, 2, 4, 0, 3});
+		check(eSC_ping, eST_descending, {0, 3, 4, 1, 2, 5});
+		check(eSC_players, eST_ascending, {1, 4, 2, 0, 3, 5});
+		check(eSC_players, eST_descending, {0, 3, 5, 2, 1, 4});
+		for (auto column : {eSC_none, eSC_map, eSC_mode, eSC_private, eSC_favorite, eSC_official, eSC_anticheat})
+			for (auto direction : {eST_ascending, eST_descending})
+				check(column, direction, {0, 1, 2, 3, 4, 5});
 	}
 
 	void TestDesktopWindow()
@@ -753,6 +849,8 @@ int main(int argc, char** argv)
 	TestLauncher();
 	TestDesktopWindow();
 	TestBorderlessWindow();
+	TestDisplayFormats();
+	TestServerListOrder();
 	TestWindowGeometry();
 	TestLoadingAnimation();
 	TestMapDescription();
