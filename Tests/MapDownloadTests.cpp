@@ -79,19 +79,26 @@ namespace
         REQUIRE(!target.Matches(target.url, "another", target.host, target.port, target.checksum));
         REQUIRE(!target.Matches("https://example.test/other.zip", target.level, target.host, target.port, target.checksum));
 
-        struct Level { std::uint64_t checksum; std::uint64_t GetLevelChecksum() const { return checksum; } };
+        struct Level { std::uint64_t contents; };
         struct Catalogue
         {
             Level* installed;
             std::string name;
-            bool current = true, replaceDuringRescan = false, replaceDuringLookup = false;
-            unsigned scans = 0, lookups = 0;
+            bool current = true, replaceDuringRescan = false, replaceDuringLookup = false, replaceDuringChecksum = false;
+            unsigned scans = 0, lookups = 0, calculations = 0;
             void Rescan(int) { ++scans; if (replaceDuringRescan) current = false; }
             Level* GetLevelInfo(const char* key)
             {
                 ++lookups;
                 if (replaceDuringLookup) current = false;
                 return name == key ? installed : nullptr;
+            }
+            std::uint64_t CalcLevelChecksum(const char* key)
+            {
+                ++calculations;
+                REQUIRE(installed && name == key);
+                if (replaceDuringChecksum) current = false;
+                return installed->contents;
             }
         };
         Level level{target.checksum};
@@ -100,15 +107,18 @@ namespace
         const auto check = [&] { return VerifyInstalledMap(&levels, target, current); };
         REQUIRE(VerifyInstalledMap(static_cast<Catalogue*>(nullptr), target, current) == MapInstallStatus::unavailable);
         REQUIRE(check() == MapInstallStatus::ready);
-        REQUIRE(levels.scans == 1 && levels.lookups == 1);
-        level.checksum = 0;
+        REQUIRE(levels.scans == 1 && levels.lookups == 1 && levels.calculations == 1);
+        level.contents = 0;
         REQUIRE(check() == MapInstallStatus::unavailable);
-        level.checksum = target.checksum + 1;
+        level.contents = target.checksum + 1;
         REQUIRE(check() == MapInstallStatus::unavailable);
+        const auto calculations = levels.calculations;
         target.checksum = 0;
         REQUIRE(check() == MapInstallStatus::ready);
+        target.checksum = level.contents;
         levels.installed = nullptr;
         REQUIRE(check() == MapInstallStatus::unavailable);
+        REQUIRE(levels.calculations == calculations);
         levels.installed = &level;
         levels.replaceDuringRescan = true;
         const auto scans = levels.scans, lookups = levels.lookups;
@@ -119,6 +129,12 @@ namespace
         levels.replaceDuringRescan = false;
         levels.replaceDuringLookup = true;
         REQUIRE(check() == MapInstallStatus::superseded);
+        REQUIRE(levels.calculations == calculations);
+        levels.current = true;
+        levels.replaceDuringLookup = false;
+        levels.replaceDuringChecksum = true;
+        REQUIRE(check() == MapInstallStatus::superseded);
+        REQUIRE(levels.calculations == calculations + 1);
     }
 
     void CheckOffline()

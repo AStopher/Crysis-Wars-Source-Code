@@ -51,10 +51,14 @@ namespace cry::downloads
         if (!levels) return MapInstallStatus::unavailable;
         levels->Rescan(0);
         if (!current()) return MapInstallStatus::superseded;
-        auto* installed = levels->GetLevelInfo(target.level.c_str());
-        const bool matches = installed && (!target.checksum || installed->GetLevelChecksum() == target.checksum);
+        const bool installed = levels->GetLevelInfo(target.level.c_str()) != nullptr;
         if (!current()) return MapInstallStatus::superseded;
-        return matches ? MapInstallStatus::ready : MapInstallStatus::unavailable;
+        if (!installed) return MapInstallStatus::unavailable;
+        if (!target.checksum) return MapInstallStatus::ready;
+        // A retail rescan leaves the level-info checksum cache empty.
+        const auto checksum = levels->CalcLevelChecksum(target.level.c_str());
+        if (!current()) return MapInstallStatus::superseded;
+        return checksum == target.checksum ? MapInstallStatus::ready : MapInstallStatus::unavailable;
     }
 
     // The worker owns the file until completion. No game or script calls are made
