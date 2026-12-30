@@ -200,22 +200,18 @@ void CDownloadTask::Update()
 					break;
 
 				case eDS_Downloading:
-					// update listener
+					// A menu callback can cancel or start another download.
+					if(!pfd->IsDownloading())
+						m_downloadState = eDS_Done;
 					if(m_pListener)
 						m_pListener->OnDownloadProgress(pfd->GetDownloadProgress());
-
-					// wait for download to finish
-					if(!pfd->IsDownloading())
-					{
-						m_downloadState = eDS_Done;
-					}
 					break;
 
 				case eDS_Done:
 				{
 					// validate will restart the download if it failed, and call the listeners OnDownloadFinished()
-					ValidateDownload();
 					m_downloadState = eDS_None;
+					ValidateDownload();
 					break;
 				}
 			}
@@ -298,7 +294,6 @@ void CDownloadTask::DownloadNextFile()
 				{
 					if(s_enableDLLogging)
 						CryLog("Downloading file: %s", m_currentDownload.destFilename.c_str());
-					m_downloadAttempt = 0;
 					pfd->DownloadFile(m_currentDownload);
 					m_downloadState = eDS_Downloading;
 				}
@@ -398,7 +393,6 @@ int CDownloadTask::ValidateDownload()
 			if(s_enableDLLogging)
 				CryLog("Download failed, retrying: %s", m_currentDownload.destFilename.c_str());
 			m_downloadList.push_front(m_currentDownload);
-			m_downloadState = eDS_Downloading;
 		}
 		else
 		{

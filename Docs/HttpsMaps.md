@@ -14,7 +14,8 @@ The URL must return the ZIP itself. A web page, login form or file-sharing previ
 * The player still chooses whether to download. The prompt and progress UI show the origin. Use ASCII URLs, percent-encode UTF-8 where needed and avoid embedded credentials. Query parameters are supported. Treat the URL sent by a server as public.
 * The [WinHTTP request](https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpopenrequest) uses Windows certificate and host checks. [Request options](https://learn.microsoft.com/en-us/windows/win32/winhttp/option-flags) disable automatic authentication and cookies and disallow a redirect to HTTP. Use a valid certificate for the hostname and a CA trusted by the client. No fallback to HTTP occurs after an HTTPS error.
 * The worker streams the response to a new file under the user's `Downloads/Levels` directory. The main thread updates progress, dispatches completion, extracts through CryPak and rescans the catalogue. Transfers without a known length show completion at the end. Cancellation detaches the listener immediately. An outstanding network operation may need to finish or time out before its file disappears.
-* Before retrying a connection, the menu checks the stored server, level and URL against the original request and compares available nonzero level checksums. Retry retains that information. Cancelling or declining clears it.
+* Consent applies to the advertised URL, map, server address, port and level checksum. A new offer retires the earlier transfer. If the stored selection changes during extraction or catalogue rescan, the menu abandons the reconnect. A retry uses the original selection. Cancelling or declining clears it only if that selection is still current.
+* The rescan must find the requested level. When the server advertises a nonzero checksum, the installed level must return that exact value before reconnect. A server that omits the checksum still requires the level to exist in the catalogue.
 
 ## Package limits
 
@@ -33,7 +34,7 @@ $tests = '.\BinTemp\x64\Profile\Tests\SDKTests.exe'
 & $tests --archive .\island.zip multiplayer/ps/island
 ```
 
-The first command runs offline checks. The second uses a temporary loopback TLS endpoint with an untrusted certificate and no changes to certificate trust. The third checks the outer archive against the requested level key.
+The first command tests archive validation and the post-install handoff with an in-memory level catalogue, including a selection change during rescan. The second runs temporary loopback TLS peers. It checks certificate rejection, cancellation during a pending request, starting a replacement and temporary-file cleanup. The third checks an on-disk archive against the requested level key.
 
 For an optional live check, set `CRYSIS_TEST_MAP_URL` to the HTTPS URL of the same public ZIP and run
 

@@ -452,7 +452,7 @@ bool CMPHub::HandleFSCommand(const char* pCmd, const char* pArgs)
 			// attempt to kick off the download here. NB same code used for 1st attempt and retries.
 			MapDownloadBegin();
 		}
-		else if (!strcmp(pArgs, "download_cancel"))
+		else if (!strcmp(pArgs, "download_cancel") && m_activeDownload)
 		{
 			CDownloadTask* pDT = g_pGame->GetDownloadTask();
 			if(pDT)
@@ -472,22 +472,17 @@ bool CMPHub::HandleFSCommand(const char* pCmd, const char* pArgs)
 			if(!strcmp(pArgs, "download_cancel"))
 			{
 				// don't cancel the download, so reshow the box.
-				SServerConnectionInfo* pInfo = g_pGame->GetIGameFramework()->GetStoredServerInfo();
-				ShowMapDownload(pInfo ? pInfo->levelDownloadURL.c_str() : "");
+				if (m_activeDownload && MatchesDownload(*m_activeDownload))
+					ShowMapDownload(m_activeDownload->url.c_str());
 			}
 			else if(!strcmp(pArgs, "cd_key_check_failed"))
 			{
 				// go back to MP menu
 			}
-			else
+			else if (!strcmp(pArgs, "download_update") || !strcmp(pArgs, "download_Retry") ||
+			         !strcmp(pArgs, "download_notPresent"))
 			{
-				// this could be: 
-				//	download_Update -	player doesn't want to update the map they have
-				//	download_retry	-	player doesn't want to retry
-				//	download_notPresent - player doesn't want to download
-
-				// In all cases, clear server information and go to server list page
-				g_pGame->GetIGameFramework()->ClearStoredServerInfo();
+				if (!m_activeDownload) DeclineMapDownload();
 			}
 		}
 		break;
@@ -504,7 +499,7 @@ bool CMPHub::HandleFSCommand(const char* pCmd, const char* pArgs)
 			}
 			else if(!strcmp(pArgs, "download_notPossible"))
 			{
-				g_pGame->GetIGameFramework()->ClearStoredServerInfo();
+				if (!m_activeDownload) DeclineMapDownload();
 			}
 			else if(!strcmp(pArgs, "cd_key_format_wrong"))
 			{
@@ -514,7 +509,8 @@ bool CMPHub::HandleFSCommand(const char* pCmd, const char* pArgs)
 		break;
 	case eGUC_mapDownloadCancel:
 		{
-			ShowLargeYesNoDialog(L"@md_msg7", "download_cancel");
+			if (m_activeDownload)
+				ShowLargeYesNoDialog(L"@md_msg7", "download_cancel");
 		}
 		break;
 	case eGUC_enteredCDKey:
@@ -1469,28 +1465,41 @@ void CMPHub::MapDownloadPromptUser(const char* url, bool levelPresent)
 {
 	const auto origin = cry::downloads::DisplayOrigin(url ? url : "");
 	const bool canDownload = !origin.empty();
+	// A new offer supersedes even a transfer that has finished on its worker
+	// but whose result has not yet reached the main thread.
+	if (auto* task = g_pGame->GetDownloadTask())
+		task->DetachListener(this);
+	const auto previous = std::move(m_activeDownload);
+	m_mapDownload.reset();
 	ILocalizationManager* pLocMan = gEnv->pSystem->GetLocalizationManager();
 	SServerConnectionInfo* pInfo = g_pGame->GetIGameFramework()->GetStoredServerInfo();
 	if(!pLocMan)
 	{
+		if (previous) CloseMapDownload();
 		CryLog("Can't localise text");
 		return;
 	}
 	if(!pInfo)
 	{
+		if (previous) CloseMapDownload();
 		CryLog("no stored server info found");
 		return;
 	}
 
+	const auto target = std::make_shared<const cry::downloads::MapDownloadTarget>(
+		url ? url : "", pInfo->levelName.c_str(), pInfo->serverAddr.c_str(),
+		pInfo->serverPort.c_str(), pInfo->levelChecksum);
+	m_mapDownload = target;
+	if (previous)
+	{
+		CloseMapDownload();
+		if (m_mapDownload != target) return;
+	}
 	wstring final, error, mapName;
-	ExpandToWChar(pInfo->levelName, mapName);
+	ExpandToWChar(target->level.c_str(), mapName);
 
 	if(canDownload)
 	{
-		m_downloadURL = url;
-		m_downloadLevel = pInfo->levelName;
-		m_downloadHost = pInfo->serverAddr;
-		m_downloadPort = pInfo->serverPort;
 		wstring source;
 		ExpandToWChar(origin.c_str(), source);
 		if(!levelPresent)
@@ -1531,31 +1540,50 @@ void CMPHub::MapDownloadPromptUser(const char* url, bool levelPresent)
 	}
 }
 
-bool CMPHub::MatchesDownload() const
+bool CMPHub::MatchesDownload(const cry::downloads::MapDownloadTarget& target) const
 {
 	const auto* info = g_pGame->GetIGameFramework()->GetStoredServerInfo();
-	return info && !m_downloadURL.empty() && info->levelDownloadURL == m_downloadURL &&
-	       info->levelName == m_downloadLevel && info->serverAddr == m_downloadHost &&
-	       info->serverPort == m_downloadPort;
+	return info && target.Matches(info->levelDownloadURL.c_str(), info->levelName.c_str(),
+		info->serverAddr.c_str(), info->serverPort.c_str(), info->levelChecksum);
+}
+
+void CMPHub::DeclineMapDownload()
+{
+	const auto target = std::move(m_mapDownload);
+	if (target && MatchesDownload(*target))
+		g_pGame->GetIGameFramework()->ClearStoredServerInfo();
 }
 
 void CMPHub::MapDownloadBegin()
 {
-	if (!MatchesDownload()) return;
+	const auto target = m_mapDownload;
+	if (!target || m_activeDownload || !MatchesDownload(*target) ||
+	    cry::downloads::DisplayOrigin(target->url).empty()) return;
 
 	auto* task = g_pGame->GetDownloadTask();
 	if (task && task->IsDownloadTaskInProgress()) return;
 
 	SFileDownloadParameters dl;
 	dl.destFilename = "download.zip";
-	dl.sourceFilename = m_downloadURL;
-	ShowMapDownload(m_downloadURL.c_str());
+	dl.sourceFilename = target->url.c_str();
+	m_activeDownload = target;
 	if (!task || !task->StartMapDownload(dl, 1, this))
 		OnDownloadFinished(eFDE_FileWriteFailed, nullptr);
+	else
+		ShowMapDownload(target->url.c_str());
 }
 
 void CMPHub::OnDownloadProgress(float percent)
 {
+	if (!m_activeDownload) return;
+	if (!MatchesDownload(*m_activeDownload))
+	{
+		g_pGame->GetDownloadTask()->DetachListener(this);
+		m_activeDownload.reset();
+		m_mapDownload.reset();
+		CloseMapDownload();
+		return;
+	}
 	SetMapDownloadProgress((int)(percent * 100));
 }
 
@@ -1563,8 +1591,10 @@ void CMPHub::OnDownloadFinished(int result, const char* fileName)
 {
 	CryLog("Download finished: %d", result);
 
+	const auto target = std::move(m_activeDownload);
+	if (!target || target != m_mapDownload) return;
 	CloseMapDownload();
-	if (!MatchesDownload()) return;
+	if (target != m_mapDownload || !MatchesDownload(*target)) return;
 
 	ILocalizationManager* pLocMan = gEnv->pSystem->GetLocalizationManager();
 	if(!pLocMan)
@@ -1590,27 +1620,26 @@ void CMPHub::OnDownloadFinished(int result, const char* fileName)
 			pak->RemoveFile(fileName);
 
 			auto* framework = g_pGame->GetIGameFramework();
-			auto* levels = framework->GetILevelSystem();
-			if (!levels) break;
-			levels->Rescan(0);
-			if (!MatchesDownload()) return;
-			const auto* info = framework->GetStoredServerInfo();
-			auto* installed = levels->GetLevelInfo(m_downloadLevel.c_str());
-			if (!installed || (info->levelChecksum && installed->GetLevelChecksum() &&
-			                   installed->GetLevelChecksum() != info->levelChecksum))
+			const auto installed = cry::downloads::VerifyInstalledMap(
+				framework->GetILevelSystem(), *target,
+				[&] { return m_mapDownload == target && MatchesDownload(*target); });
+			if (installed == cry::downloads::MapInstallStatus::superseded) return;
+			if (installed != cry::downloads::MapInstallStatus::ready)
 			{
 				pLocMan->LocalizeLabel("@md_specific12", subError);
 				break;
 			}
-			if (cry::downloads::ValidReconnect(m_downloadHost.c_str(), m_downloadPort.c_str()))
+			if (cry::downloads::ValidReconnect(target->host, target->port))
 			{
 				string connect = "connect ";
-				connect += m_downloadHost;
+				connect += target->host.c_str();
 				connect += " ";
-				connect += m_downloadPort;
+				connect += target->port.c_str();
 				framework->ExecuteCommandNextFrame(connect.c_str());
-				ShowLoadingDlg("@ui_connecting_to", m_downloadHost);
+				ShowLoadingDlg("@ui_connecting_to", target->host.c_str());
 			}
+			else
+				pLocMan->LocalizeLabel("@md_specific12", subError);
 		}
 		break;
 
@@ -1690,6 +1719,7 @@ void CMPHub::OnDownloadFinished(int result, const char* fileName)
 	}
 
 	// if there was an error to report, do so now.
+	if (target != m_mapDownload || !MatchesDownload(*target)) return;
 	if(!subError.empty())
 	{
 		if(retry)
@@ -1702,11 +1732,13 @@ void CMPHub::OnDownloadFinished(int result, const char* fileName)
 	}
 
 	// A retry needs the original map and endpoint. Cancel and No abandon them.
-	if (result == eFDE_RequestCancelled)
+	if (result == eFDE_RequestCancelled && m_mapDownload == target)
 	{
 		CryLog("Clearing server info");
-		g_pGame->GetIGameFramework()->ClearStoredServerInfo();
+		DeclineMapDownload();
 	}
+	else if (result == eDS_Done && subError.empty() && m_mapDownload == target)
+		m_mapDownload.reset();
 }
 
 void CMPHub::ShowEnterCDKey()

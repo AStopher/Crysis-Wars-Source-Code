@@ -68,6 +68,59 @@ namespace
         return download.Status();
     }
 
+    void CheckHandoff()
+    {
+        MapDownloadTarget target{"https://example.test/island.zip", "multiplayer/ps/island",
+                                 "127.0.0.1", "64087", 0x123456789abcdef0ULL};
+        REQUIRE(target.Matches(target.url, target.level, target.host, target.port, target.checksum));
+        REQUIRE(!target.Matches(target.url, target.level, target.host, target.port, target.checksum + 1));
+        REQUIRE(!target.Matches(target.url, target.level, target.host, "64088", target.checksum));
+        REQUIRE(!target.Matches(target.url, target.level, "localhost", target.port, target.checksum));
+        REQUIRE(!target.Matches(target.url, "another", target.host, target.port, target.checksum));
+        REQUIRE(!target.Matches("https://example.test/other.zip", target.level, target.host, target.port, target.checksum));
+
+        struct Level { std::uint64_t checksum; std::uint64_t GetLevelChecksum() const { return checksum; } };
+        struct Catalogue
+        {
+            Level* installed;
+            std::string name;
+            bool current = true, replaceDuringRescan = false, replaceDuringLookup = false;
+            unsigned scans = 0, lookups = 0;
+            void Rescan(int) { ++scans; if (replaceDuringRescan) current = false; }
+            Level* GetLevelInfo(const char* key)
+            {
+                ++lookups;
+                if (replaceDuringLookup) current = false;
+                return name == key ? installed : nullptr;
+            }
+        };
+        Level level{target.checksum};
+        Catalogue levels{&level, target.level};
+        const auto current = [&] { return levels.current; };
+        const auto check = [&] { return VerifyInstalledMap(&levels, target, current); };
+        REQUIRE(VerifyInstalledMap(static_cast<Catalogue*>(nullptr), target, current) == MapInstallStatus::unavailable);
+        REQUIRE(check() == MapInstallStatus::ready);
+        REQUIRE(levels.scans == 1 && levels.lookups == 1);
+        level.checksum = 0;
+        REQUIRE(check() == MapInstallStatus::unavailable);
+        level.checksum = target.checksum + 1;
+        REQUIRE(check() == MapInstallStatus::unavailable);
+        target.checksum = 0;
+        REQUIRE(check() == MapInstallStatus::ready);
+        levels.installed = nullptr;
+        REQUIRE(check() == MapInstallStatus::unavailable);
+        levels.installed = &level;
+        levels.replaceDuringRescan = true;
+        const auto scans = levels.scans, lookups = levels.lookups;
+        REQUIRE(check() == MapInstallStatus::superseded);
+        REQUIRE(check() == MapInstallStatus::superseded);
+        REQUIRE(levels.scans == scans + 1 && levels.lookups == lookups);
+        levels.current = true;
+        levels.replaceDuringRescan = false;
+        levels.replaceDuringLookup = true;
+        REQUIRE(check() == MapInstallStatus::superseded);
+    }
+
     void CheckOffline()
     {
         REQUIRE(Protocol("Https://example.org/test.zip") == Scheme::https);
@@ -133,6 +186,7 @@ namespace
 void TestMapDownloads(int argc, char** argv)
 {
     CheckOffline();
+    CheckHandoff();
     if (argc == 1) return;
     if (argc == 3 && std::string_view(argv[1]) == "--reject-certificate")
     {
@@ -147,6 +201,27 @@ void TestMapDownloads(int argc, char** argv)
     }
     REQUIRE(argc == 4);
     const std::string_view mode = argv[1];
+    if (mode == "--cancel-pending")
+    {
+        REQUIRE(ValidReconnect("127.0.0.1", argv[2]));
+        const std::filesystem::path folder(argv[3]);
+        HttpsMap job(std::string("https://127.0.0.1:") + argv[2] + "/island.zip",
+                     folder.string(), "island", 0, 3);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+        while (!std::filesystem::exists(folder / "connected"))
+        {
+            REQUIRE(std::chrono::steady_clock::now() < deadline && job.Status() == Result::running);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        job.Cancel();
+        job.Cancel();
+        HttpsMap replacement("invalid", folder.string(), "other");
+        REQUIRE(Await(replacement) == Result::invalidUrl);
+        REQUIRE(std::ofstream(folder / "cancelled").put('1').good());
+        REQUIRE(Await(job) == Result::cancelled);
+        REQUIRE(!job.Path() && !replacement.Path());
+        return;
+    }
     REQUIRE(mode == "--archive" || mode == "--https-map");
     std::ifstream file(argv[2], std::ios::binary);
     REQUIRE(file && CheckArchive(file, argv[3]));

@@ -24,6 +24,39 @@ namespace cry::downloads
     bool CheckArchive(std::istream& input, std::string_view expectedLevel);
     bool ValidReconnect(std::string_view host, std::string_view port) noexcept;
 
+    // Consent belongs to one advertised map revision on one server.
+    struct MapDownloadTarget
+    {
+        std::string url, level, host, port;
+        std::uint64_t checksum{};
+
+        bool Matches(std::string_view currentUrl, std::string_view currentLevel,
+                     std::string_view currentHost, std::string_view currentPort,
+                     std::uint64_t currentChecksum) const noexcept
+        {
+            return url == currentUrl && level == currentLevel && host == currentHost &&
+                   port == currentPort && checksum == currentChecksum;
+        }
+    };
+
+    enum class MapInstallStatus { ready, superseded, unavailable };
+
+    // A rescan may dispatch engine callbacks that replace or abandon the offer.
+    // The caller owns target until both the rescan and checksum lookup return.
+    template<class Levels, class CurrentRequest>
+    MapInstallStatus VerifyInstalledMap(Levels* levels, const MapDownloadTarget& target,
+                                       CurrentRequest current)
+    {
+        if (!current()) return MapInstallStatus::superseded;
+        if (!levels) return MapInstallStatus::unavailable;
+        levels->Rescan(0);
+        if (!current()) return MapInstallStatus::superseded;
+        auto* installed = levels->GetLevelInfo(target.level.c_str());
+        const bool matches = installed && (!target.checksum || installed->GetLevelChecksum() == target.checksum);
+        if (!current()) return MapInstallStatus::superseded;
+        return matches ? MapInstallStatus::ready : MapInstallStatus::unavailable;
+    }
+
     // The worker owns the file until completion. No game or script calls are made
     // off the main thread. The file remains available during the listener callback.
     class HttpsMap final

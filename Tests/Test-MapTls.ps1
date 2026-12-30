@@ -8,6 +8,60 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $exe = (Get-Item -LiteralPath $Tests).FullName
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+function Confirm-UntrustedHandshake($socket, $cert) {
+    $ssl = [Net.Security.SslStream]::new($socket.GetStream(), $false)
+    try {
+        $ssl.ReadTimeout = 10000
+        $ssl.WriteTimeout = 10000
+        try {
+            $ssl.AuthenticateAsServer($cert, $false, [Security.Authentication.SslProtocols]::Tls12, $false)
+            if ($ssl.ReadByte() -ge 0) { throw 'The client sent HTTP data over an untrusted connection.' }
+        } catch [System.Security.Authentication.AuthenticationException] {
+            Write-Verbose ("Server handshake ended. " + $_.Exception.GetBaseException().Message)
+        } catch [System.IO.IOException] {
+            Write-Verbose ("Client disconnected. " + $_.Exception.GetBaseException().Message)
+        }
+    } finally { $ssl.Dispose() }
+}
+
+function Test-PendingCancellation($listener, $cert, $exe) {
+    # Hold the next connection before its TLS handshake. The game thread must be
+    # able to cancel and start another transfer while the original worker waits.
+    $fixture = [IO.Directory]::CreateTempSubdirectory('wars-map-cancel-').FullName
+    $trace = Join-Path $fixture 'stderr.txt'
+    $connected = Join-Path $fixture 'connected'
+    $cancelled = Join-Path $fixture 'cancelled'
+    try {
+        $accept = $listener.AcceptTcpClientAsync()
+        $client = Start-Process -FilePath $exe -ArgumentList '--cancel-pending', $listener.LocalEndpoint.Port, ('"' + $fixture + '"') -PassThru -WindowStyle Hidden -RedirectStandardError $trace
+        try {
+            if (!$accept.Wait(20000)) { throw 'No pending loopback connection to cancel.' }
+            $socket = $accept.Result
+            try {
+                [IO.File]::WriteAllText($connected, '1')
+                $deadline = [DateTime]::UtcNow.AddSeconds(5)
+                while (![IO.File]::Exists($cancelled)) {
+                    if ($client.HasExited -or [DateTime]::UtcNow -ge $deadline) {
+                        throw "Cancellation or replacement blocked on the peer. $([IO.File]::ReadAllText($trace))"
+                    }
+                    Start-Sleep -Milliseconds 15
+                }
+                Confirm-UntrustedHandshake $socket $cert
+            } finally { $socket.Dispose() }
+            if (!$client.WaitForExit(15000)) { throw 'Cancelled download did not finish after disconnect.' }
+            $client.WaitForExit()
+            if ($client.ExitCode -ne 0) { throw "Cancellation check failed. $([IO.File]::ReadAllText($trace))" }
+            if ($listener.Pending()) { throw 'Cancelled transfer retried the connection.' }
+        } finally {
+            if (!$client.HasExited) { $client.Kill(); $client.WaitForExit() }
+            $client.Dispose()
+        }
+    } finally {
+        foreach ($path in @($connected, $cancelled, $trace)) { [IO.File]::Delete($path) }
+        [IO.Directory]::Delete($fixture)
+    }
+}
+
 $key = [Security.Cryptography.RSA]::Create(2048)
 try {
     $request = [Security.Cryptography.X509Certificates.CertificateRequest]::new(
@@ -37,19 +91,7 @@ try {
             if (!$accept.Wait(20000)) { throw 'No loopback connection from the test program.' }
             $socket = $accept.Result
             try {
-                $ssl = [Net.Security.SslStream]::new($socket.GetStream(), $false)
-                try {
-                    $ssl.ReadTimeout = 10000
-                    $ssl.WriteTimeout = 10000
-                    try {
-                        $ssl.AuthenticateAsServer($cert, $false, [Security.Authentication.SslProtocols]::Tls12, $false)
-                        if ($ssl.ReadByte() -ge 0) { throw 'The client sent HTTP data over an untrusted connection.' }
-                    } catch [System.Security.Authentication.AuthenticationException] {
-                        Write-Verbose ("Server handshake ended. " + $_.Exception.GetBaseException().Message)
-                    } catch [System.IO.IOException] {
-                        Write-Verbose ("Client disconnected. " + $_.Exception.GetBaseException().Message)
-                    }
-                } finally { $ssl.Dispose() }
+                Confirm-UntrustedHandshake $socket $cert
             } finally { $socket.Dispose() }
             if (!$client.WaitForExit(20000)) { throw 'Test client timed out.' }
             $client.WaitForExit()
@@ -60,9 +102,11 @@ try {
             $client.Dispose()
             [IO.File]::Delete($trace)
         }
+        Test-PendingCancellation $listener $cert $exe
     } finally { $cert.Dispose() }
 } finally {
     $listener.Stop()
     $key.Dispose()
 }
 Write-Output 'Untrusted certificate rejected. No HTTP request data sent.'
+Write-Output 'Pending loopback transfer cancelled. Replacement started while the peer waited. No retry or archive remained.'
