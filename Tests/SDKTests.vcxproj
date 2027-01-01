@@ -44,6 +44,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <!-- Check geometry in the same physical pixels as the x64 game launcher. -->
+    <Manifest Include="..\Code\Launcher\WarsLauncher.manifest" />
     <ClCompile Include="SDKTests.cpp" />
     <ClCompile Include="BaseProtectionTests.cpp" />
     <None Include="Test-BaseProtectionMaps.ps1" />
