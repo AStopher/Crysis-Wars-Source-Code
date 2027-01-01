@@ -1,0 +1,20 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Standalone Linux runtime. Run with MSBuild and a Linux-targeting C++ driver. -->
+  <PropertyGroup>
+    <Cxx Condition="'$(Cxx)' == ''">clang++</Cxx>
+    <OutDir Condition="'$(OutDir)' == ''">$(MSBuildThisFileDirectory)../../../BinTemp/Linux64/Profile</OutDir>
+    <RuntimeName>libCryLinuxRuntime.so</RuntimeName>
+    <OriginArg Condition="'$(OS)' == 'Windows_NT'">$ORIGIN</OriginArg>
+    <OriginArg Condition="'$(OS)' != 'Windows_NT'">'$ORIGIN'</OriginArg>
+  </PropertyGroup>
+
+  <Target Name="Build">
+    <MakeDir Directories="$(OutDir)" />
+    <Exec Command="&quot;$(Cxx)&quot; $(TargetFlags) -std=c++20 -O2 -fPIC -fvisibility=hidden -shared -Wl,-z,defs,-z,now,-z,relro,-soname,$(RuntimeName) CryAllocator.cpp CryBaseDirectory.cpp -o &quot;$(OutDir)/$(RuntimeName)&quot;" />
+  </Target>
+
+  <Target Name="LinkGame" DependsOnTargets="Build">
+    <Error Condition="!Exists('$(GameObjectsFile)')" Text="Set GameObjectsFile to the linker response file listing the Linux x64 base-game objects." />
+    <Exec Command="&quot;$(Cxx)&quot; $(TargetFlags) $(GameLinkFlags) -shared -Wl,-z,defs,-z,now,-z,relro,-soname,CryGame.so -o &quot;$(OutDir)/CryGame.so&quot; @&quot;$(GameObjectsFile)&quot; -L&quot;$(OutDir)&quot; -Wl,-rpath,$(OriginArg) -lCryLinuxRuntime -lcurl -ldl -pthread" />
+  </Target>
+</Project>

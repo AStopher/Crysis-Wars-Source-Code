@@ -20,6 +20,7 @@
 #include <Windows.h>
 #else
 #include <dlfcn.h>
+#include "../../../Code/CryEngine/LinuxRuntime/CryBaseDirectory.h"
 #endif
 #include <CryLibrary.h>
 
@@ -203,6 +204,11 @@ namespace
 			if (!params.bDedicatedServer)
 			{
 				std::fputs("Linux startup requires dedicated server mode.\n", stderr);
+				return {};
+			}
+			if (!CryLinuxEnterGameDirectory())
+			{
+				std::perror("Could not enter the Linux game directory");
 				return {};
 			}
 #endif

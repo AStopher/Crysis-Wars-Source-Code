@@ -722,29 +722,6 @@ void InitFileList(void)
 void InitFileList(void) { }
 #endif
 
-inline void WrappedF_InitCWD()
-{
-#if defined(LINUX)
-	if (getcwd(fopenwrapper_basedir, fopenwrapper_basedir_maxsize) == NULL)
-	{
-		fprintf(stderr, "getcwd(): %s\n", strerror(errno));
-		exit(EXIT_FAILURE);
-	}
-	fopenwrapper_basedir[fopenwrapper_basedir_maxsize - 1] = 0;
-
-	// Move up to the parent of Bin64.
-	char *ptr = strrchr(fopenwrapper_basedir, '/');
-	if (ptr != NULL)
-	{
-		if (strcasecmp(ptr, "/Bin64") == 0)
-		{
-			*ptr = '\0';
-			chdir(fopenwrapper_basedir);
-		}
-	}
-#endif
-}
-
 bool IsBadReadPtr(void* ptr, unsigned int size )
 {
 	//too complicated to really support it
@@ -2557,46 +2534,23 @@ BOOL SetCurrentDirectory(LPCSTR lpPathName)
 //////////////////////////////////////////////////////////////////////////
 DWORD GetCurrentDirectory( DWORD nBufferLength, char* lpBuffer )
 {
-	char *p = fopenwrapper_basedir;
-	size_t len;
-
-	assert(*p == '/');
-
-
-
-
-
-	if (!*p)
+	// WinBase consumes this path with POSIX APIs. It is shared by all modules.
+	const char* base = fopenwrapper_basedir;
+	if (!base || *base != '/')
 	{
-		// Yes, we'll return 2 if the buffer is too small and 1 otherwise.
-		// Yes, this is stupid, but that's what Microsoft says...
-		if (nBufferLength < 2) return 2;
-		lpBuffer[0] = '\\';
-		lpBuffer[1] = 0;
-		return 1;
+		errno = ENOENT;
+		return 0;
 	}
-	len = strlen(p) + 1;
-	if (nBufferLength < len) 
-		return len;
-	strcpy(lpBuffer, p);
-#if !defined(USE_HDD0)
-	for(int i=0; i<len; ++i)
+	const size_t required = strlen(base) + 1;
+	if (nBufferLength < required)
+		return static_cast<DWORD>(required);
+	if (!lpBuffer)
 	{
-		if (*p == '/') *p = '\\';
-		++p;
+		errno = EINVAL;
+		return 0;
 	}
-#endif
-	return len - 1;
-#if 0
-	if (getcwd(lpBuffer, nBufferLength) == NULL)
-	{
-		fprintf(stderr, "getcwd(): %s\n", strerror(errno));
-		exit(EXIT_FAILURE);
-	}
-	if (nBufferLength > 0)
-		lpBuffer[nBufferLength - 1] = 0;
-	return strlen(lpBuffer);
-#endif
+	memcpy(lpBuffer, base, required);
+	return static_cast<DWORD>(required - 1);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -3021,45 +2975,43 @@ namespace std
 #if !defined(USE_HDD0)
 		bool isWrite = false;
 		bool skipOpen = false;
-		char buffer[MAX_PATH + 1];
-	#if !defined(USE_HDD0)
+		char buffer[PATH_MAX];
 		++file_op_counter;
 		if (file_op_counter == file_op_break)
 			WrappedF_Break(file_op_counter);
-	#endif
-		const bool cContainsWrongSlash = strchr(filename, '\\');
-		if((cContainsWrongSlash || filename[0] != '/'))
+
+		if (filename[0] != '/' || strchr(filename, '\\'))
 		{
-			char *bp = buffer, *const buffer_end = buffer + sizeof buffer;
-			buffer_end[-1] = 0;
-			if (filename[0] != '/')
+			const char* base = filename[0] == '/' ? "" : fopenwrapper_basedir;
+			if (filename[0] != '/' && (!base || *base != '/'))
 			{
-				strncpy(bp, fopenwrapper_basedir, buffer_end - bp - 1);
-				bp += strlen(bp);
-				if (bp > buffer && bp[-1] != '/' && bp < buffer_end - 2)
-					*bp++ = '/';
+				errno = ENOENT;
+				return NULL;
 			}
-			strncpy(bp, filename, buffer_end - bp - 1);
-			//replace '\\' by '/' and lower it
-			const int cLen = strlen(buffer);
-			for (int i = 0; i<cLen; ++i)
+			const size_t baseLength = strlen(base);
+			const bool separator = baseLength && base[baseLength - 1] != '/';
+			const size_t length = strlen(filename);
+			if (baseLength + separator + length >= sizeof(buffer))
 			{
-				buffer[i] = tolower(buffer[i]);
-				if (buffer[i] == '\\')
-					buffer[i] = '/';
+				errno = ENAMETOOLONG;
+				return NULL;
 			}
-			filename = buffer;
-		}
-		else
-		if(cContainsWrongSlash)
-		{
-			const int cLen = strlen(filename);
-			for (int i = 0; i<cLen; ++i)
+			memcpy(buffer, base, baseLength);
+			char* out = buffer + baseLength;
+			if (separator)
+				*out++ = '/';
+			// Native absolute paths and the launch root may contain uppercase
+			// directories. Only legacy relative asset names are folded.
+			for (size_t i = 0; i < length; ++i)
 			{
-				buffer[i] = filename[i];
-				if (buffer[i] == '\\')
-					buffer[i] = '/';
+				char ch = filename[i];
+				if (ch == '\\')
+					ch = '/';
+				else if (*base)
+					ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
+				*out++ = ch;
 			}
+			*out = '\0';
 			filename = buffer;
 		}
 		// Note: "r+" is not considered to be a write-open, since fopen() will

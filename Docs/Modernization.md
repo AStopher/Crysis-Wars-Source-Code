@@ -37,6 +37,33 @@ The Linux game module uses the base-game source list, position-independent x86-6
 
 The Windows launcher and game DLL continue to use their Visual Studio projects. A playable native Linux x64 dedicated server also needs a Linux launcher, a linked game module and matching x86-64 engine libraries.
 
+### Linux x64 runtime and strict game link
+
+The March 31, 2009 Linux dedicated-server package (1.1.1.6729) supplies the seven C allocator symbols from `Bin32/CrySystem.so`. Its `LinuxLauncher` executable exports the writable `fopenwrapper_basedir` pointer and `fopenwrapper_basedir_maxsize`. The original game module imports these symbols through the process-wide ELF namespace. The reference archive is `crysiswars-linux-server-03312009.tar.bz2`, SHA-256 `4533dd8ff9f194a817e054726fd76318b959669d5b727cfa30f49c0287799f52`.
+
+For x64, build `libCryLinuxRuntime.so` once. Link every rebuilt consumer that uses these interfaces against that same library. Keep the provider beside `CryGame.so` and use a single provider for the lifetime of the engine. The x64 allocator stores the requested size in a 16-byte aligned allocation header and reports the payload plus header to the SDK counters. The i386 implementation used a four-byte prefix and pooled small allocations. The x64 implementation uses glibc for backing storage. The direct CRT allocator stays separate and its size query returns zero, as it did in the Linux release.
+
+The runtime captures the absolute working directory on load. A final `Bin32` or `Bin64` path component, compared without case, selects its parent. Dedicated startup enters that directory before initializing the framework. The writable base storage has `PATH_MAX` capacity on Linux x64.
+
+On a Linux x86-64 build host with MSBuild and a Linux C++ compiler, the following command builds the runtime and strictly links existing position-independent game objects. Supply an absolute response-file path containing the 207 base-game object paths and use the C++ standard library those objects were compiled against. For the Clang/libc++ configuration, install the target libc++ and libcurl development packages. Omit the `LinkGame` target to build only the runtime.
+
+```sh
+dotnet msbuild Code/CryEngine/LinuxRuntime/LinuxRuntime.proj -t:LinkGame -p:GameObjectsFile=/absolute/path/game-objects.rsp -p:GameLinkFlags=-stdlib=libc++
+```
+
+The sibling lookup is embedded in `CryGame.so` as an ELF `$ORIGIN` run path. These two libraries cover the game-module link. Starting a match also requires a native x64 launcher and compatible x64 engine components, including the framework's `CreateGameFramework` implementation.
+
+To run the ABI checks on Linux, use the linked libraries from the same build. From the repository root in Bash:
+
+```bash
+out="$(realpath BinTemp/Linux64/Profile)"
+flags=(-std=c++20 -DLINUX -DLINUX64 -DNOT_USE_CRY_MEMORY_MANAGER -idirafter Code/CryEngine/CryCommon)
+clang++ "${flags[@]}" -fPIC -shared Tests/LinuxRuntime/AllocatorPeer.cpp -L"$out" -lCryLinuxRuntime -Wl,-z,defs,-rpath,'$ORIGIN' -o "$out/libAllocatorPeer.so"
+clang++ "${flags[@]}" Tests/LinuxRuntime/AllocatorTests.cpp -L"$out" -lAllocatorPeer -lCryLinuxRuntime -Wl,-rpath,'$ORIGIN' -pthread -o "$out/allocator-tests"
+"$out/allocator-tests"
+LD_LIBRARY_PATH="$out" python3 Tests/LinuxRuntime/BaseDirectoryTests.py
+```
+
 ### Multiplayer profiling
 
 The tactical map now reuses its icon buffer. In an isolated Mesa listen game with 16 visible icons, the old buffer grew on all 854 measured updates and the new one grew on none of 851 updates after warm-up. Ordered icon identities were unchanged. Compare a fixed camera and matching polygon counts before drawing conclusions about whole-frame performance. Use a separate run for the engine profiler, whose nested timings overlap.

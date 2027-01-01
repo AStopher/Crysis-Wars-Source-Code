@@ -173,6 +173,7 @@ struct _CryMemoryManagerPoolHelper
 
   typedef void *(*FNC_CryMalloc)(size_t size, size_t& allocated);
 	typedef void *(*FNC_CryCrtMalloc)(size_t size);
+	using FNC_CryCrtFree = decltype(&CrySystemCrtFree);
   typedef void *(*FNC_CryRealloc)(void *memblock, size_t size, size_t& allocated);
   typedef size_t (*FNC_CryFree)(void *p);
 
@@ -197,7 +198,7 @@ struct _CryMemoryManagerPoolHelper
 	static FNC_CryFree _CryFree;
 	static FNC_CryGetMemSize _CryGetMemSize;
 	static FNC_CryCrtMalloc _CryCrtMalloc;
-	static FNC_CryFree _CryCrtFree;
+	static FNC_CryCrtFree _CryCrtFree;
 	static FNC_CryFree _CryCrtSize;
 
 	static int m_bInitialized;
@@ -221,7 +222,7 @@ struct _CryMemoryManagerPoolHelper
 		_CryFree=CryFree;
 		_CryGetMemSize=CryGetMemSize;
 		_CryCrtMalloc=CrySystemCrtMalloc;
-		_CryCrtFree=(FNC_CryFree)CrySystemCrtFree;
+		_CryCrtFree=CrySystemCrtFree;
 		_CryCrtSize=(FNC_CryFree)CrySystemCrtSize;
 
 
@@ -241,7 +242,7 @@ struct _CryMemoryManagerPoolHelper
 			_CryFree=(FNC_CryFree)GetProcAddress((HINSTANCE)hMod,DLL_ENTRY_CRYFREE);
 			_CryGetMemSize=(FNC_CryGetMemSize)GetProcAddress((HINSTANCE)hMod,DLL_ENTRY_CRYGETMEMSIZE);
 			_CryCrtMalloc=(FNC_CryCrtMalloc)GetProcAddress((HINSTANCE)hMod,DLL_ENTRY_CRYCRTMALLOC);
-			_CryCrtFree=(FNC_CryFree)GetProcAddress((HINSTANCE)hMod,DLL_ENTRY_CRYCRTFREE);
+			_CryCrtFree=(FNC_CryCrtFree)GetProcAddress((HINSTANCE)hMod,DLL_ENTRY_CRYCRTFREE);
 			_CryCrtSize=(FNC_CryFree)GetProcAddress((HINSTANCE)hMod,DLL_ENTRY_CRYCRTSIZE);
 			if ((_CryMalloc && _CryRealloc && _CryFree && _CryGetMemSize && _CryCrtMalloc && _CryCrtFree && _CryCrtSize) || iter==1)
 				break;
@@ -284,7 +285,7 @@ struct _CryMemoryManagerPoolHelper
 		_CryFree=CryFree;
 		_CryGetMemSize=CryGetMemSize;
 		_CryCrtMalloc=CrySystemCrtMalloc;
-		_CryCrtFree=(FNC_CryFree)CrySystemCrtFree;
+		_CryCrtFree=CrySystemCrtFree;
 		_CryCrtSize=(FNC_CryFree)CrySystemCrtSize;
 
 #endif
@@ -445,14 +446,21 @@ struct _CryMemoryManagerPoolHelper
 		allocatedMemory += _CryGetMemSize(p);
 #endif
 
+#if defined(LINUX64)
+    // The native allocator uses the entire size_t for its charge. On failure
+    // the original block stays alive, so there is nothing to report as freed.
+    const size_t released = p ? oldsize : 0;
+#else
+    const size_t released = oldsize & ~DEBUG_ALLOC_FLAG;
+#endif
 #ifndef _LIB
     numAllocations++;
     requestedMemory += size;
-    freedMemory += oldsize &= ~DEBUG_ALLOC_FLAG;
+    freedMemory += released;
 #else
     numAllocations[eCM]++;
     requestedMemory[eCM] += size;
-    freedMemory[eCM] += oldsize &= ~DEBUG_ALLOC_FLAG;
+    freedMemory[eCM] += released;
     if (CM_MaxMemSize[eCM]>0 && requestedMemory[eCM]/(1024*1024) > CM_MaxMemSize[eCM])
     {
       CryError("Memory usage for module '%s' exceed limit (%d Mb)", CM_Name[eCM], CM_MaxMemSize[eCM]);
@@ -515,7 +523,7 @@ _CryMemoryManagerPoolHelper::FNC_CryGetMemSize _CryMemoryManagerPoolHelper::_Cry
 _CryMemoryManagerPoolHelper::FNC_CryRealloc _CryMemoryManagerPoolHelper::_CryRealloc = NULL;
 _CryMemoryManagerPoolHelper::FNC_CryFree _CryMemoryManagerPoolHelper::_CryFree = NULL;
 _CryMemoryManagerPoolHelper::FNC_CryCrtMalloc _CryMemoryManagerPoolHelper::_CryCrtMalloc = NULL;
-_CryMemoryManagerPoolHelper::FNC_CryFree _CryMemoryManagerPoolHelper::_CryCrtFree = NULL;
+_CryMemoryManagerPoolHelper::FNC_CryCrtFree _CryMemoryManagerPoolHelper::_CryCrtFree = NULL;
 _CryMemoryManagerPoolHelper::FNC_CryFree _CryMemoryManagerPoolHelper::_CryCrtSize = NULL;
 int _CryMemoryManagerPoolHelper::m_bInitialized = 0;
 //////////////////////////////////////////////////////////////////////////
