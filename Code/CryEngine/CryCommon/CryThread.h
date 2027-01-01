@@ -385,7 +385,7 @@ public:
 	}
 	void Notify() { m_Cond.Notify(); }
 	void NotifySingle() { m_Cond.NotifySingle(); }
-	CryFastLock &GetLock() { return m_Lock; }
+	CryCondLock<CRYLOCK_RECURSIVE> &GetLock() { return m_Lock; }
 };
 
 #endif

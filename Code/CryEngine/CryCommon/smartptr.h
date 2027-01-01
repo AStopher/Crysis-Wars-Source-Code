@@ -10,7 +10,8 @@ private:
 public:
   _smart_ptr() : p(NULL) {}
 #if defined(LINUX64)
-	_smart_ptr(typeof(__null)) : p(NULL) {}
+	// GNU/Linux also uses a long null pointer constant for legacy NULL.
+	_smart_ptr(long Null) : p(nullptr) { assert(!Null); }
 #endif
 	_smart_ptr(int Null) : p(NULL) {}
   _smart_ptr(_I* p_)
@@ -62,6 +63,9 @@ public:
 	{
 		return p == NULL;
 	};
+#if defined(LINUX64)
+	bool operator==(decltype(nullptr)) const { return p == nullptr; }
+#endif
  	bool  operator ==(const _I* p2) const 
 	{
 		return p == p2;
@@ -138,23 +142,27 @@ inline bool operator !=(int null, const _smart_ptr<_I> &p1)
 
 #if defined(LINUX64)
 template <class _I>
-inline bool operator ==(const _smart_ptr<_I> &p1, typeof(__null))	
+inline bool operator ==(const _smart_ptr<_I> &p1, long null)
 {
+	assert(!null);
 	return !(bool)p1;	
 }
 template <class _I>
-inline bool operator !=(const _smart_ptr<_I> &p1, typeof(__null))
+inline bool operator !=(const _smart_ptr<_I> &p1, long null)
 {
+	assert(!null);
 	return (bool)p1;	
 }
 template <class _I>
-inline bool operator ==(typeof(__null), const _smart_ptr<_I> &p1)
+inline bool operator ==(long null, const _smart_ptr<_I> &p1)
 {
+	assert(!null);
 	return !(bool)p1;	
 }
 template <class _I>
-inline bool operator !=(typeof(__null), const _smart_ptr<_I> &p1)
+inline bool operator !=(long null, const _smart_ptr<_I> &p1)
 {
+	assert(!null);
 	return (bool)p1;	
 }
 #endif //LINUX64

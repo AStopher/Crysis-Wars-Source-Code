@@ -38,7 +38,11 @@
 
 ILINE void CrySpinLock(volatile int *pLock,int checkVal,int setVal)
 { 
-#ifdef _CPU_X86
+#if defined(LINUX)
+	int expected = checkVal;
+	while (!__atomic_compare_exchange_n(pLock, &expected, setVal, false, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED))
+		expected = checkVal;
+#elif defined(_CPU_X86)
 # ifdef __GNUC__
 	register int val;
 	__asm__(
@@ -68,7 +72,7 @@ Spin:
 # endif
 #else
 
-	// NOTE: The code below will fail on 64bit architectures!
+	// Windows long and int are both 32 bits on x64.
 	while(_InterlockedCompareExchange((volatile long*)pLock,setVal,checkVal)!=checkVal);
 
 #endif
@@ -77,7 +81,9 @@ Spin:
 //////////////////////////////////////////////////////////////////////////
 ILINE void CryInterlockedAdd(volatile int *pVal, int iAdd)
 {
-#ifdef _CPU_X86
+#if defined(LINUX)
+	__atomic_fetch_add(pVal, iAdd, __ATOMIC_SEQ_CST);
+#elif defined(_CPU_X86)
 # ifdef __GNUC__
 	__asm__(
 		"lock add %[iAdd], (%[pVal])\n"
@@ -105,19 +111,29 @@ ILINE void CryInterlockedAdd(volatile int *pVal, int iAdd)
 
 
 
-	// NOTE: The code below will fail on 64bit architectures!
+	// Windows long and int are both 32 bits on x64.
 	_InterlockedExchangeAdd((volatile long*)pVal,iAdd);
 
 #endif
 }
 
 //////////////////////////////////////////////////////////////////////////
+ILINE void CryWaitForWriteUnlock(volatile int &rw)
+{
+#if defined(LINUX)
+	while (__atomic_load_n(&rw, __ATOMIC_ACQUIRE) & WRITE_LOCK_VAL) {}
+#else
+	volatile char *pw = reinterpret_cast<volatile char*>(&rw) + 2;
+	while (*pw) {}
+#endif
+}
+
 struct ReadLock
 {
 	ILINE ReadLock(volatile int &rw)
 	{
 		CryInterlockedAdd(prw=&rw,1);
-		volatile char *pw=(volatile char*)&rw+2; for(;*pw;);
+		CryWaitForWriteUnlock(rw);
 	}
 	~ReadLock()
 	{
@@ -135,7 +151,7 @@ struct ReadLockCond
 		{
 			CryInterlockedAdd(&rw,1);
 			bActivated = 1;
-			volatile char *pw=(volatile char*)&rw+2; for(;*pw;);
+			CryWaitForWriteUnlock(rw);
 		}
 		else
 		{

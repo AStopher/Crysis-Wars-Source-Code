@@ -21,8 +21,14 @@
 #include MATH_H
 #include <string.h>
 #include <errno.h>
-#include </usr/include/ctype.h>
+#include <ctype.h>
+#include <limits.h>
+#include <strings.h>
 #include <algorithm>
+// The Linux wrapper uses these headers. Parse the standard library before
+// CryMemoryManager redirects malloc, realloc and free in game code.
+#include <string>
+#include <vector>
 
 // Remove this #define if we ever write an OpenGL renderer and build a Linux client
 #define NULL_RENDERER 1
@@ -352,13 +358,13 @@ typedef struct _SECURITY_ATTRIBUTES
 	template<typename S, typename T>
 	inline S __min(const S& rS, const T& rT)
 	{
-		return min(rS, rT);
+		return rT < rS ? static_cast<S>(rT) : rS;
 	}
 
 	template<typename S, typename T>
 	inline S __max(const S& rS, const T& rT)
 	{
-		return max(rS, rT);
+		return rS < rT ? static_cast<S>(rT) : rS;
 	}
 
 
@@ -379,7 +385,7 @@ typedef struct _SECURITY_ATTRIBUTES
 		CHandle(INVALID_HANDLE_VALUE_ENUM) : m_Value(U){}//to be able to use a common value for all InvalidHandle - types
 #if defined(LINUX64)
 		//treat __null tyope also as invalid handle type
-		CHandle(typeof(__null)) : m_Value(U){}//to be able to use a common value for all InvalidHandle - types
+		CHandle(decltype(__null)) : m_Value(U){}//to be able to use a common value for all InvalidHandle - types
 #endif
 		operator HandleType(){return m_Value;}
 		bool operator!() const{return m_Value == sciInvalidHandleValue;}

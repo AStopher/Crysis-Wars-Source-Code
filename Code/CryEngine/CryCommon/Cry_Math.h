@@ -512,23 +512,24 @@ inline int32 iszero(f32 x) {
 	u.f=x; u.i&=0x7FFFFFFF; return -(u.i>>31^(u.i-1)>>31);
 }
 inline int32 iszero(int32 x) {
-	return -(x>>31^(x-1)>>31);
+	return x == 0;
 }
+#if !defined(LINUX64)
 inline int32 iszero(long x) {
-	return -(x>>31^(x-1)>>31);
+	return x == 0;
 }
+#endif
 
 #if defined(WIN64) || defined(LINUX64)
-// AMD64 port: TODO: optimize
 inline int64 iszero(__int64 x) 
 {
-	return -(x>>63^(x-1)>>63);
+	return x == 0;
 }
 #endif
 #if defined(LINUX64)
 inline int64 iszero(intptr_t x) 
 {
-	return (sizeof(x) == 8)?iszero((__int64)x) : iszero((int32)x);
+	return x == 0;
 }
 #endif
 

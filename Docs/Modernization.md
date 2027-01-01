@@ -24,6 +24,17 @@ The node allocator uses typed pointer updates for list heads, free blocks and th
 
 ## Further refactoring
 
+### Checking the Linux x64 platform headers
+
+From the SDK root on x86-64 Linux, compile the header test with a C++20 compiler and a GNU/Linux C++ standard library. It checks the widths and layouts used by the public SDK, including `DWORD`, pointer-sized aliases, `FILETIME` and `LARGE_INTEGER`. Run it with both allocator configurations.
+
+```sh
+clang++ -std=c++20 -DLINUX -DLINUX64 -idirafter Code/CryEngine/CryCommon -fsyntax-only Tests/LinuxPlatformHeaders.cpp
+clang++ -std=c++20 -DLINUX -DLINUX64 -DNOT_USE_CRY_MEMORY_MANAGER -idirafter Code/CryEngine/CryCommon -fsyntax-only Tests/LinuxPlatformHeaders.cpp
+```
+
+The Windows launcher and game DLL continue to use their Visual Studio projects. A playable native Linux x64 dedicated server also needs a Linux launcher, a linked game module and matching x86-64 engine libraries.
+
 ### Multiplayer profiling
 
 The tactical map now reuses its icon buffer. In an isolated Mesa listen game with 16 visible icons, the old buffer grew on all 854 measured updates and the new one grew on none of 851 updates after warm-up. Ordered icon identities were unchanged. Compare a fixed camera and matching polygon counts before drawing conclusions about whole-frame performance. Use a separate run for the engine profiler, whose nested timings overlap.

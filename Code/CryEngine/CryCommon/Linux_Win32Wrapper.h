@@ -38,6 +38,9 @@
 #include <stdlib.h>
 #include <vector>
 #include <string>
+#if defined(__SSE__)
+#include <xmmintrin.h>
+#endif
 
 /* Memory block identification */
 #define _FREE_BLOCK      0
@@ -517,18 +520,14 @@ extern void replaceDoublePathFilename(char *szFileName);//removes "\.\" to "\" a
 //////////////////////////////////////////////////////////////////////////
 inline LONG _InterlockedCompareExchange( LONG volatile* Destination,LONG Exchange,LONG Comperand )
 {
-	LONG prev = *Destination;
-	if (*Destination == Comperand)
-		*Destination = Exchange;
-	return prev;
+	__atomic_compare_exchange_n(Destination, &Comperand, Exchange, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	return Comperand;
 }
 
 //////////////////////////////////////////////////////////////////////////
 inline LONG _InterlockedExchangeAdd( LONG volatile* Addend,LONG Value )
 {
-	LONG prev = *Addend;
-	*Addend += Value;
-	return prev;
+	return __atomic_fetch_add(Addend, Value, __ATOMIC_SEQ_CST);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -620,12 +619,6 @@ using std::sqrt;
 
 extern char* _strtime(char* date);
 extern char* _strdate(char* date);
-
-#define _MM_HINT_T0     (1)
-#define _MM_HINT_T1     (2)
-#define _MM_HINT_T2     (3)
-#define _MM_HINT_NTA    (0)
-inline void _mm_prefetch(const char *, int) { }
 
 #endif //__cplusplus
 
