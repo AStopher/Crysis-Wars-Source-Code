@@ -28,6 +28,8 @@ History:
 
 #include "Weapon.h"
 #include "WeaponSystem.h"
+#include "Projectile.h"
+#include <ScopedVariableSetter.h>
 #include "Radio.h"
 #include "SoundMoods.h"
 #include "IWorldQuery.h"
@@ -105,6 +107,10 @@ void CGameRules::ClientHit(const HitInfo &hitInfo)
 //------------------------------------------------------------------------
 void CGameRules::ServerSimpleHit(const SimpleHitInfo &simpleHitInfo)
 {
+	// Radar tags are informational. Freeze and sleep are attacks.
+	if (simpleHitInfo.type != 0 && ProtectedTarget(AttackOrigin(simpleHitInfo.shooterId), simpleHitInfo.targetId))
+		return;
+
 	switch (simpleHitInfo.type)
 	{
 	case 0: // tag
@@ -237,8 +243,17 @@ void CGameRules::ServerHit(const HitInfo &hitInfo)
 //------------------------------------------------------------------------
 void CGameRules::ProcessServerHit(HitInfo &hitInfo)
 {
-	if (m_pShotValidator && !m_pShotValidator->ProcessHit(hitInfo))
+	cry::bases::Origin origin;
+	if (m_pShotValidator && !m_pShotValidator->ProcessHit(hitInfo, origin))
 		return;
+
+	if (hitInfo.damage > 0.f && hitInfo.targetId && hitInfo.shooterId != hitInfo.targetId)
+	{
+		if (!origin.team)
+			origin = AttackOrigin(hitInfo.shooterId);
+		if (ProtectedTarget(origin, hitInfo.targetId))
+			return;
+	}
 
 	bool ok=true;
 
@@ -285,14 +300,39 @@ void CGameRules::ProcessServerHit(HitInfo &hitInfo)
 //------------------------------------------------------------------------
 void CGameRules::ServerExplosion(const ExplosionInfo &explosionInfo)
 {
-  m_queuedExplosions.push(explosionInfo);
+	// Resolve the projectile now. It may have been destroyed by the time
+	// its queued explosion runs.
+	cry::bases::Origin origin;
+	if (CProjectile* shot = g_pGame->GetWeaponSystem()->GetProjectile(explosionInfo.weaponId))
+		origin = shot->LaunchOrigin(explosionInfo.shooterId);
+	if (!origin.team)
+		origin = AttackOrigin(explosionInfo.shooterId);
+	m_queuedExplosions.push({explosionInfo, origin});
+}
+
+cry::bases::Origin CGameRules::ExplosionOrigin(const ExplosionInfo& info) const
+{
+	if (m_currentExplosion && &m_currentExplosion->info == &info)
+		return m_currentExplosion->origin;
+	return AttackOrigin(info.shooterId);
+}
+
+bool CGameRules::ProtectedFromBlast(const ExplosionInfo& info, EntityId target)
+{
+	return ProtectedTarget(ExplosionOrigin(info), target);
 }
 
 //------------------------------------------------------------------------
-void CGameRules::ProcessServerExplosion(const ExplosionInfo &explosionInfo)
-{  
-  GetGameObject()->InvokeRMI(ClExplosion(), explosionInfo, eRMI_ToRemoteClients);
-  ClientExplosion(explosionInfo);  
+void CGameRules::ProcessServerExplosion(const ExplosionInfo& info)
+{
+	const auto origin = ExplosionOrigin(info);
+	// A denied blast must not be broadcast or reach physics, scripts or hit listeners.
+	if (origin.team && g_pGameCVars->sv_psBaseProtection > 0 &&
+		BaseDefences().Blocks(origin, info.pos))
+		return;
+
+	GetGameObject()->InvokeRMI(ClExplosion(), info, eRMI_ToRemoteClients);
+	ClientExplosion(info);
 }
 
 //------------------------------------------------------------------------
@@ -302,9 +342,10 @@ void CGameRules::ProcessQueuedExplosions()
     
   for (uint8 exp=0; !m_queuedExplosions.empty() && exp<nMaxExp; ++exp)
   { 
-    ExplosionInfo info(m_queuedExplosions.front());
-    ProcessServerExplosion(info);	        
+    const QueuedExplosion queued(m_queuedExplosions.front());
     m_queuedExplosions.pop();
+    CScopedVariableSetter<const QueuedExplosion*> current(m_currentExplosion, &queued);
+    ProcessServerExplosion(queued.info);
   }
 }
 
@@ -411,7 +452,30 @@ void CGameRules::ClientExplosion(const ExplosionInfo &explosionInfo)
 
 	if (gEnv->bServer)
   {
+		const auto origin = ExplosionOrigin(explosionInfo);
 		CullEntitiesInExplosion(explosionInfo);
+
+		// A legal blast outside the perimeter may overlap it. Skip protected
+		// bodies in physics and independently filter the script exposure list
+		// (vehicles are added to that list through a separate calculation).
+		std::vector<IPhysicalEntity*> skip;
+		const float reach = max(explosionInfo.radius, explosionInfo.physRadius);
+		const bool overlap = origin.team && g_pGameCVars->sv_psBaseProtection > 0 &&
+			BaseDefences().Blocks(origin, explosionInfo.pos, 0, reach);
+		if (overlap)
+		{
+			IPhysicalEntity** bodies = nullptr;
+			const Vec3 extent(reach);
+			const int count = gEnv->pPhysicalWorld->GetEntitiesInBox(
+				explosionInfo.pos - extent, explosionInfo.pos + extent, bodies,
+				ent_living | ent_rigid | ent_sleeping_rigid | ent_independent | ent_static);
+			for (int i = 0; i < count; ++i)
+			{
+				IEntity* entity = gEnv->pEntitySystem->GetEntityFromPhysics(bodies[i]);
+				if (entity && ProtectedTarget(origin, entity->GetId()))
+					skip.push_back(bodies[i]);
+			}
+		}
 		pe_explosion explosion;
 		explosion.epicenter = explosionInfo.pos;
 		explosion.rmin = explosionInfo.minRadius;
@@ -428,7 +492,7 @@ void CGameRules::ClientExplosion(const ExplosionInfo &explosionInfo)
 		// we separate the calls to SimulateExplosion so that we can define different radii for AI and physics bodies
 		explosion.holeSize = 0.0f;
 		explosion.nOccRes = explosion.rmax>50.0f ? 0:32;
-		gEnv->pPhysicalWorld->SimulateExplosion( &explosion, 0, 0, ent_living);
+		gEnv->pPhysicalWorld->SimulateExplosion( &explosion, skip.data(), static_cast<int>(skip.size()), ent_living);
 
 		CreateScriptExplosionInfo(m_scriptExplosionInfo, explosionInfo);
 		UpdateAffectedEntitiesSet(affectedEntities, &explosion);
@@ -462,9 +526,16 @@ void CGameRules::ClientExplosion(const ExplosionInfo &explosionInfo)
 		explosion.r = explosion.rmin;
 		explosion.holeSize = explosionInfo.hole_size;
 		explosion.nOccRes = -1;	// makes second call re-use occlusion info
-		gEnv->pPhysicalWorld->SimulateExplosion( &explosion, 0, 0, ent_rigid|ent_sleeping_rigid|ent_independent|ent_static );
+		gEnv->pPhysicalWorld->SimulateExplosion( &explosion, skip.data(), static_cast<int>(skip.size()), ent_rigid|ent_sleeping_rigid|ent_independent|ent_static );
 
 		UpdateAffectedEntitiesSet(affectedEntities, &explosion);
+		if (overlap)
+		{
+			std::erase_if(affectedEntities, [&](const auto& entry)
+			{
+				return ProtectedTarget(origin, entry.first->GetId());
+			});
+		}
 		CommitAffectedEntitiesSet(m_scriptExplosionInfo, affectedEntities);
 
 		float fSuitEnergyBeforeExplosion = 0.0f;

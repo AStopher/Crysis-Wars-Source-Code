@@ -834,11 +834,19 @@ namespace
 	}
 }
 
+void TestBaseProtection();
+void TestStockBaseLayouts();
 void TestNodeAllocator();
 void TestMapDownloads(int argc, char** argv);
 
 int main(int argc, char** argv)
 {
+	TestBaseProtection();
+	if (argc == 2 && std::string_view(argv[1]) == "--ps-layout")
+	{
+		TestStockBaseLayouts();
+		return EXIT_SUCCESS;
+	}
 	try { TestMapDownloads(argc, argv); }
 	catch (const std::exception&) { return EXIT_FAILURE; }
 	TestNodeAllocator();

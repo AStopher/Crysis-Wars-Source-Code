@@ -125,6 +125,7 @@
     <ClCompile Include="BorderlessWindow.cpp" />
     <ClCompile Include="CoreStartup.cpp" Condition="'$(BaseGame)' == 'true'" />
     <ClCompile Include="GameFactory.cpp" />
+    <ClCompile Include="BaseProtection.cpp" />
     <ClCompile Include="GameRules.cpp" />
     <ClCompile Include="ServerFairPlay.cpp" />
     <ClCompile Include="ServerMapSupport.cpp" />
@@ -343,6 +344,7 @@
     <ClInclude Include="HitValidation.h" />
     <ClInclude Include="RocketAuthority.h" />
     <ClInclude Include="ServerSlots.h" />
+    <ClInclude Include="BaseProtection.h" />
     <ClInclude Include="SpawnProtection.h" />
     <ClInclude Include="CoreStartup.h" />
     <ClInclude Include="DesktopWindow.h" />

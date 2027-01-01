@@ -20,6 +20,7 @@ History:
 
 
 #include "IGameRulesSystem.h"
+#include "BaseProtection.h"
 
 
 class CGameRules;
@@ -45,6 +46,7 @@ class CShotValidator
 		CTimeValue	time;
 		uint8				life;
 
+		cry::bases::Origin origin;
 	} TShot;
 
 	typedef struct THit
@@ -69,7 +71,7 @@ public:
 	~CShotValidator();
 
 	void AddShot(EntityId playerId, EntityId weaponId, uint16 seq, uint8 seqr);
-	bool ProcessHit(const HitInfo &hit);
+	bool ProcessHit(const HitInfo &hit, cry::bases::Origin& origin);
 
 	void Reset();
 	void Update();

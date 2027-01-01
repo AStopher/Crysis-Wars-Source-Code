@@ -266,6 +266,7 @@ protected:
 
 public:
 	CGunTurret();
+	static Vec3 TargetPoint(IEntity* resolvedTarget);
 	virtual ~CGunTurret(){}
 
 	// IGameObjectExtension

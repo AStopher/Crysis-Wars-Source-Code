@@ -31,6 +31,7 @@
 #include "Voting.h"
 #include "ShotValidator.h"
 #include "ServerRequestLimits.h"
+#include "BaseProtection.h"
 
 
 class CActor;
@@ -455,6 +456,8 @@ public:
 	virtual void ServerHit(const HitInfo &hitInfo);
 	virtual void ProcessServerHit(HitInfo &hitInfo);
 
+	cry::bases::Origin AttackOrigin(EntityId shooter) const;
+	bool ProtectedFromBlast(const ExplosionInfo& info, EntityId target);
 	void CullEntitiesInExplosion(const ExplosionInfo &explosionInfo);
 	virtual void ServerExplosion(const ExplosionInfo &explosionInfo);
 	virtual void ClientExplosion(const ExplosionInfo &explosionInfo);
@@ -1194,8 +1197,18 @@ protected:
 	SmartScriptTable		m_scriptHitInfo;
 	SmartScriptTable		m_scriptExplosionInfo;
   
-  typedef std::queue<ExplosionInfo> TExplosionQueue;
-  TExplosionQueue     m_queuedExplosions;
+	struct QueuedExplosion
+	{
+		ExplosionInfo info;
+		cry::bases::Origin origin;
+	};
+	std::queue<QueuedExplosion> m_queuedExplosions;
+	cry::bases::Layout m_baseLayout;
+	int64 m_baseLayoutFrame = -1;
+	const cry::bases::Layout& BaseDefences();
+	bool ProtectedTarget(const cry::bases::Origin& origin, EntityId target);
+	const QueuedExplosion* m_currentExplosion = nullptr;
+	cry::bases::Origin ExplosionOrigin(const ExplosionInfo& info) const;
 
 	typedef std::queue<HitInfo> THitQueue;
 	THitQueue						m_queuedHits;

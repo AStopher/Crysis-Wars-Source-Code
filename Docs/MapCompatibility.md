@@ -18,6 +18,24 @@ For the stock v1.5 rules, run this from the public SDK with an existing, empty s
 
 Stop the host, back up its original PAK and place the generated file under the same filename in the working copy. The tool also recognizes the earlier stock script in `GameData.pak`. Choose the archive that actually supplies `Scripts/GameRules/InstantAction.lua` for this host. It verifies the script digest and writes to a new path. A mod that supplies its own respawn code can request the duration with `self.game:GetSpawnProtectionTime(groupId or NULL_ENTITY)` after a successful revive, then grant a positive result with `self.game:SetInvulnerability(player.id, true, seconds)`. This keeps manual grants from other SSM callbacks independent.
 
+## Power Struggle base protection
+
+The server enables `sv_psBaseProtection 1` by default. Set it to `0` to restore the old damage rules, for example if an SSM implements its own protection. The feature requires the rebuilt server DLL. It needs no map, PAK or network protocol changes. IA and TIA keep their normal rules.
+
+The server ignores a distant player's attack on an enemy base. It checks direct hits, sleep and freeze attacks, projectile explosions and splash damage. A distant blast just outside the boundary can still affect exposed players, vehicles and explosives. The rule does not kick anyone. The client can still show predicted gunfire and hit effects.
+
+* **Where the rule applies**. The stock maps have no shared base perimeter. The server uses 35 m around the HQ and the team's default spawn, plus the machine-gun radius of associated ground turrets capped at 45 m. AA guns cover their own mounting within 5 m. A turret belongs to its team's base if it stands within 160 m of either home marker or can reach the 35 m core. This excludes detached outposts on Beach and Shore.
+* **When attacks are allowed**. An attacker can fight from inside either 35 m core or within the configured range of any suitable turret defending that base. Infantry use machine-gun range. Vehicles use the greater of machine-gun and rocket range. Only aircraft can use AA range. The server checks distance in three dimensions. Damage to a turret, its current direction, visibility and the shooter's cloak do not change this boundary.
+* **Custom levels**. Keep the Power Struggle `hqs` and `turrets` arrays, team assignments and default spawn registration. If the default spawn is missing, only the HQ serves as a home marker. Without an HQ or any gun that can engage the attacker's type, the server leaves combat unchanged. Review the distances on custom maps before enabling the rule there.
+
+After building SDKTests, check the ten original PS map layouts offline. The script reads XML from local archives without loading map scripts.
+
+```powershell
+.\Tests\Test-BaseProtectionMaps.ps1 -GameDirectory 'D:\WarsHost\Game' -SDKTests .\BinTemp\x64\Profile\Tests\SDKTests.exe
+```
+
+[The Mesa runtime fixture](../Tests/BaseProtectionTests.lua) requires an empty, disposable, network-isolated dedicated host. It creates synthetic actors and replaces server callbacks for the rest of that match. Never load it into a regular server. Once Mesa is ready, set the script global `PS_BASE_TEST_PASS` to false, execute the fixture, advance 12 game frames and call `PS_BASE_TEST_VERIFY()`. Require a true result in `PS_BASE_TEST_PASS` and discard the entire context. Use [the team fixture](../Tests/BaseProtectionTeams.lua) with the same procedure in a fresh context on each stock PS map to check both teams. The fixtures exercise the engine's server hit and explosion bindings. Remote weapon packets and client prediction require a separate connected-client test.
+
 ## Check an archive before installing
 
 From the SDK root, run the following on a ZIP containing one multiplayer map.

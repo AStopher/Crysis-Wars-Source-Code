@@ -450,6 +450,7 @@ struct SCVars
 	int			g_deathEffects;
 
 	ICVar*	i_restrictItems;	// list of item names which aren't allowed in this MP game.
+	int			sv_psBaseProtection;
 	int			g_spawnProtectionTime;
 	int			g_roundRestartTime;
 

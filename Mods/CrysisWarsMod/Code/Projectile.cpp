@@ -597,6 +597,15 @@ void CProjectile::Launch(const Vec3 &pos, const Vec3 &dir, const Vec3 &velocity,
 	//Must set velocity after position, if not velocity could be reseted for PE_RIGID
 	SetVelocity(pos, dir, velocity, speedScale);
 
+	// An explosive may detonate after its owner moves, exits a vehicle or disconnects.
+	// Never infer the firing position from a client-supplied projectile position.
+	if (gEnv->bServer && m_pAmmoParams->pExplosion)
+	{
+		m_launchOwner = m_ownerId;
+		if (CGameRules* rules = g_pGame->GetGameRules())
+			m_launchOrigin = rules->AttackOrigin(m_ownerId);
+	}
+
 	m_initial_pos = pos;
 	m_initial_dir = dir;
 	m_initial_vel = velocity;
@@ -1258,9 +1267,12 @@ void CProjectile::OnServerExplosion(const ExplosionInfo& explosion)
 	if(m_hitPoints<=0 || m_destroying)
 		return;
 
-	//Not explode if frozen
-	if (CGameRules * pGameRules = g_pGame->GetGameRules())
-		if(pGameRules->IsFrozen(GetEntityId()))
+	// Hit listeners also process splash independently of the Lua exposure list.
+	if (!(explosion.radius > 0.f) ||
+		(GetEntity()->GetWorldPos() - explosion.pos).len2() >= explosion.radius * explosion.radius)
+		return;
+	if (CGameRules* pGameRules = g_pGame->GetGameRules())
+		if (pGameRules->IsFrozen(GetEntityId()) || pGameRules->ProtectedFromBlast(explosion, GetEntityId()))
 			return;
 
 	//One check more, just in case...

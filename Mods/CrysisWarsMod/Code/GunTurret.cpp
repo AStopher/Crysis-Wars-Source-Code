@@ -412,8 +412,11 @@ bool CGunTurret::IsOperational()
 //------------------------------------------------------------------------
 Vec3 CGunTurret::GetTargetPos(IEntity* pEntity) const
 {
-	pEntity=ResolveTarget(pEntity);
+	return TargetPoint(ResolveTarget(pEntity));
+}
 
+Vec3 CGunTurret::TargetPoint(IEntity* pEntity)
+{
 	if (IPhysicalEntity *pPE = pEntity->GetPhysics())
 	{
 		pe_status_dynamics dyn;

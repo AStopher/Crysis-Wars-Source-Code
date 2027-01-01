@@ -45,6 +45,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="SDKTests.cpp" />
+    <ClCompile Include="BaseProtectionTests.cpp" />
+    <None Include="Test-BaseProtectionMaps.ps1" />
+    <None Include="BaseProtectionTests.lua" />
+    <None Include="BaseProtectionTeams.lua" />
     <ClCompile Include="NodeAllocatorTests.cpp" />
     <ClCompile Include="MapDownloadTests.cpp" />
     <ClCompile Include="..\Mods\CrysisWarsMod\Code\HttpsMap.cpp" />

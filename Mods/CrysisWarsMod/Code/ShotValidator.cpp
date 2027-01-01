@@ -47,6 +47,7 @@ void CShotValidator::AddShot(EntityId playerId, EntityId weaponId, uint16 seq, u
 		return;
 
 	TShot shot(seq, weaponId, now, shotLife);
+	shot.origin = m_pGameRules->AttackOrigin(playerId);
 
 	assert(chit!=m_pendinghits.end());
 	THits &hits=chit->second;
@@ -93,7 +94,7 @@ void CShotValidator::AddShot(EntityId playerId, EntityId weaponId, uint16 seq, u
 }
 
 //------------------------------------------------------------------------
-bool CShotValidator::ProcessHit(const HitInfo &hitInfo)
+bool CShotValidator::ProcessHit(const HitInfo &hitInfo, cry::bases::Origin& origin)
 {
 	FUNCTION_PROFILER(GetISystem(), PROFILE_GAME);
 
@@ -117,6 +118,7 @@ bool CShotValidator::ProcessHit(const HitInfo &hitInfo)
 				CryLogAlways("found a matching shot! seq: %d  id: %d  age: %.2f  size: %d", shot.seq, shot.weaponId, (now-found->time).GetMilliSeconds(), shots.size());
 
 			TShot &fshot=const_cast<TShot&>(*found);
+			origin = fshot.origin;
 
 			if (fshot.life>0)
 				--fshot.life;

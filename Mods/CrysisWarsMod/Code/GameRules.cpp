@@ -469,6 +469,7 @@ void CGameRules::ProcessEvent( SEntityEvent& event)
 		break;
 
 	case ENTITY_EVENT_RESET:
+		m_baseLayoutFrame = -1;
 		if (cry::maps::HasSetupContext())
 			cry::maps::ResetSetup(*m_pScriptSystem, m_script.GetPtr());
 		if (m_pShotValidator)
@@ -3940,6 +3941,7 @@ void CGameRules::ResetEntities()
 	m_respawns.clear();
 	m_entityteams.clear();
 	m_teamdefaultspawns.clear();
+	m_baseLayoutFrame = -1;
 
 	for (TPlayerTeamIdMap::iterator tit=m_playerteams.begin(); tit!=m_playerteams.end(); tit++)
 		tit->second.resize(0);

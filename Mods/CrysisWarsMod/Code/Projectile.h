@@ -26,6 +26,7 @@ History:
 #include "TracerManager.h"
 #include "Weapon.h"
 #include "AmmoParams.h"
+#include "BaseProtection.h"
 
 
 #define MIN_DAMAGE								5
@@ -102,6 +103,11 @@ public:
 	virtual int AttachEffect(bool attach, int id, const char *name=0, const Vec3 &offset=Vec3(0.0f,0.0f,0.0f), const Vec3 &dir=Vec3(0.0f,1.0f,0.0f), float scale=1.0f, bool bParticlePrime = true);
 
   EntityId GetOwnerId()const;
+	cry::bases::Origin LaunchOrigin(EntityId shooter) const
+	{
+		// When another player shoots the charge, the new attacker owns the blast.
+		return shooter == m_launchOwner ? m_launchOrigin : cry::bases::Origin{};
+	}
 
 	float GetSpeed() const;
 	inline float GetLifeTime() const { return m_pAmmoParams? m_pAmmoParams->lifetime : 0.0f; }
@@ -150,6 +156,8 @@ protected:
 	Vec3			m_last;
 
 	EntityId	m_ownerId;
+	cry::bases::Origin m_launchOrigin;
+	EntityId m_launchOwner = 0;
 	EntityId	m_hostId;
 	EntityId	m_weaponId;
 	int				m_fmId;

@@ -600,6 +600,7 @@ void SCVars::InitCVars(IConsole *pConsole)
 	pVehicleQuality = pConsole->GetCVar("v_vehicle_quality");		assert(pVehicleQuality);
 
 	i_restrictItems = pConsole->RegisterString("i_restrictItems", "", 0, "List of items to restrict for this MP round", RestrictedItemsChanged );
+	pConsole->Register("sv_psBaseProtection", &sv_psBaseProtection, 1, 0, "Power Struggle only. Block distant attacks into enemy bases (0 disables).");
 	pConsole->Register("g_spawnProtectionTime", &g_spawnProtectionTime, 2, 0, "Respawn invulnerability (0 disables). Patched IA/TIA use 2 seconds, PS bunkers use 1, other spawns use this value.");
 	pConsole->Register("g_roundRestartTime", &g_roundRestartTime, 30, 0, "Time until round start after minimum people join");
 
@@ -930,6 +931,7 @@ void SCVars::ReleaseCVars()
   pConsole->UnregisterVariable("aim_assistCrosshairDebug", true);
 
 	pConsole->UnregisterVariable("i_restrictItems", true);
+	pConsole->UnregisterVariable("sv_psBaseProtection", true);
 	pConsole->UnregisterVariable("g_spawnProtectionTime", true);
 	pConsole->UnregisterVariable("g_roundRestartTime", true);
 
