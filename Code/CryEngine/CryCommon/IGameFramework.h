@@ -60,6 +60,13 @@ struct IGameObjectExtensionCreatorBase
 	virtual void GetGameObjectExtensionRMIData( void ** ppRMI, size_t * nCount ) = 0;
 };
 
+// Check covariance at factory instantiation, when the extension interface is complete.
+template<class Implementation, class Interface>
+struct GameObjectFactoryResult
+{
+	typedef Interface type;
+};
+
 #define DECLARE_GAMEOBJECTEXTENSION_FACTORY(name) \
 	struct I##name##Creator : public IGameObjectExtensionCreatorBase \
 	{ \
@@ -67,7 +74,7 @@ struct IGameObjectExtensionCreatorBase
 	template <class T> \
 	struct C##name##Creator : public I##name##Creator \
 	{ \
-		I##name * Create() \
+		typename GameObjectFactoryResult<T, I##name>::type * Create() override \
 		{ \
 			return new T(); \
 		} \
