@@ -1,12 +1,13 @@
 #include "StdAfx.h"
 #include "ServerMapSupport.h"
-#include "resource.h"
 #include <IScriptSystem.h>
 #include <ScriptHelpers.h>
 #include <ServerMaps.h>
+#ifdef _WIN32
+#include "resource.h"
 #include <Windows.h>
-
 extern "C" IMAGE_DOS_HEADER __ImageBase;
+#endif
 
 namespace cry::maps
 {
@@ -58,11 +59,20 @@ namespace cry::maps
 			return;
 
 		// Take the bootstrap from the built DLL, never from a map search path.
+#ifdef _WIN32
 		const auto module = reinterpret_cast<HMODULE>(&__ImageBase);
 		HRSRC resource = FindResource(module, MAKEINTRESOURCE(IDR_SERVER_LEVEL_SETUP), RT_RCDATA);
 		HGLOBAL loaded = resource ? LoadResource(module, resource) : nullptr;
 		const auto* source = loaded ? static_cast<const char*>(LockResource(loaded)) : nullptr;
-		if (!source || !scripts.ExecuteBuffer(source, SizeofResource(module, resource), "SDK LevelSetup"))
+		const auto size = source ? SizeofResource(module, resource) : 0;
+#else
+		static constexpr unsigned char bootstrap[] = {
+#embed "Server/LevelSetup.lua"
+		};
+		const auto* source = reinterpret_cast<const char*>(bootstrap);
+		constexpr auto size = sizeof(bootstrap);
+#endif
+		if (!size || !scripts.ExecuteBuffer(source, size, "SDK LevelSetup"))
 			GameWarning("Could not initialize the optional server level setup API");
 	}
 

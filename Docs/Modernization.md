@@ -33,6 +33,8 @@ clang++ -std=c++20 -DLINUX -DLINUX64 -idirafter Code/CryEngine/CryCommon -fsynta
 clang++ -std=c++20 -DLINUX -DLINUX64 -DNOT_USE_CRY_MEMORY_MANAGER -idirafter Code/CryEngine/CryCommon -fsyntax-only Tests/LinuxPlatformHeaders.cpp
 ```
 
+The Linux game module uses the base-game source list, position-independent x86-64 code, glibc and a C++20 compiler with `#embed` support (tested with Clang 19). The compiler embeds `Server/LevelSetup.lua` directly into the module. Install the target libcurl development package for HTTPS maps and link against libcurl. The dedicated startup path loads `CryAction.so` from the game module's directory and looks up `CreateGameFramework`.
+
 The Windows launcher and game DLL continue to use their Visual Studio projects. A playable native Linux x64 dedicated server also needs a Linux launcher, a linked game module and matching x86-64 engine libraries.
 
 ### Multiplayer profiling

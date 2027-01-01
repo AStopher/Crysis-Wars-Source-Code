@@ -1,21 +1,27 @@
 #include "StdAfx.h"
 
 #include "CoreStartup.h"
+#include <IGameFramework.h>
+#include <IGameStartup.h>
+#include <cstdio>
+
+#if defined(WIN32)
 #include "DesktopWindow.h"
 #include "BorderlessWindow.h"
 #include "WindowGeometry.h"
 #include "Game.h"
 #include "Menus/FlashMenuObject.h"
-#include <IGameFramework.h>
-#include <IGameStartup.h>
 #include <IHardwareMouse.h>
 #include <IRenderer.h>
 #include <array>
 #include <atomic>
 #include <cwchar>
-#include <cstdio>
 #include <iterator>
 #include <Windows.h>
+#else
+#include <dlfcn.h>
+#endif
+#include <CryLibrary.h>
 
 #ifdef WARS_DISTRIBUTION_BUILD
 #include "WarsDistributionVersion.h"
@@ -27,6 +33,7 @@ extern "C" IGame* CreateGame(IGameFramework* framework);
 
 namespace
 {
+#if defined(WIN32)
 	// CryRenderD3D9 and CryRenderD3D10 create a window of this class when a
 	// host has not supplied one. Registration must precede framework Init.
 	constexpr wchar_t WindowClass[] = L"CryENGINE";
@@ -163,6 +170,19 @@ namespace
 		return LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
 	}
 
+#else
+	// The native dedicated distribution keeps CryAction.so beside the game module.
+	// $ORIGIN is resolved by the ELF loader, independent of the working directory.
+	HMODULE OpenFramework()
+	{
+		auto module = dlopen("$ORIGIN/CryAction.so", RTLD_NOW | RTLD_GLOBAL);
+		if (!module)
+			std::fprintf(stderr, "Could not open CryAction.so: %s\n", dlerror());
+		return module;
+	}
+	constexpr bool windowCloseRequested = false;
+#endif
+
 	class CoreStartup final : public IGameStartup
 	{
 	public:
@@ -170,6 +190,7 @@ namespace
 		{
 			if (m_action)
 				return {};
+#if defined(WIN32)
 			windowCloseRequested = false;
 			toggleFullscreen = false;
 			textInput = {};
@@ -178,11 +199,19 @@ namespace
 			cry::desktop::borderlessWindow = {};
 			if (!RegisterWindow(params) || (m_windowOwner && !cry::desktop::borderlessWindow.Prepare(params.szSystemCmdLine)))
 				return {};
+#else
+			if (!params.bDedicatedServer)
+			{
+				std::fputs("Linux startup requires dedicated server mode.\n", stderr);
+				return {};
+			}
+#endif
 			m_action = OpenFramework();
 			if (!m_action)
 				return {};
 			auto create = reinterpret_cast<IGameFramework::TEntryFunction>(
-				GetProcAddress(m_action, "CreateGameFramework"));
+				CryGetProcAddress(m_action, "CreateGameFramework"));
+#if defined(WIN32)
 			auto makeGame = [this](IGameFramework* framework) {
 				auto* system = framework->GetISystem();
 				auto* renderer = system ? system->GetIRenderer() : nullptr;
@@ -197,16 +226,21 @@ namespace
 				}
 				return CreateGame(framework);
 			};
+#else
+			auto makeGame = CreateGame;
+#endif
 			if (!create || !m_session.Init(create(), params, makeGame))
 				return {};
 
 			params.pSystem = gEnv->pSystem;
+#if defined(WIN32)
 			if (m_windowOwner)
 			{
 				windowSystem = params.pSystem;
 				m_geometry = {m_windowOwner, GameWindowProc};
 				ApplyDisplaySettings();
 			}
+#endif
 			CryLogAlways("Game version: %s", WARS_VERSION_LABEL);
 			gEnv->pSystem->ExecuteCommandLine();
 			return IGameRef(m_session.Slot());
@@ -214,6 +248,7 @@ namespace
 
 		void Shutdown() override
 		{
+#if defined(WIN32)
 			if (windowSystem)
 			{
 				ReleaseInput(GameWindow());
@@ -221,18 +256,23 @@ namespace
 					input->SetExclusiveMode(eDI_Keyboard, false);
 			}
 			windowSystem = nullptr;
+#endif
 			m_session.Shutdown();
+#if defined(WIN32)
 			cry::desktop::borderlessWindow = {};
 			if (auto owner = std::exchange(m_windowOwner, nullptr))
 				UnregisterClassW(WindowClass, owner);
+#endif
 			if (auto module = std::exchange(m_action, nullptr))
-				FreeLibrary(module);
+				CryFreeLibrary(module);
 		}
 
 		int Update(bool focus, unsigned int flags) override
 		{
+#if defined(WIN32)
 			if (focus && windowSystem)
 				ApplyDisplaySettings();
+#endif
 			return m_session.Update(focus, flags);
 		}
 
@@ -265,9 +305,12 @@ namespace
 				gEnv->pConsole->ExecuteString(command);
 			}
 
+#if defined(WIN32)
 			const bool dedicated = gEnv->pSystem->IsDedicated();
+#endif
 			while (!gEnv->pSystem->IsQuitting())
 			{
+#if defined(WIN32)
 				MSG message;
 				while (!windowCloseRequested && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
 				{
@@ -287,6 +330,9 @@ namespace
 				}
 				auto window = GameWindow();
 				const bool focus = dedicated || (window ? GetFocus() == window && !IsIconic(window) : GetFocus() != nullptr);
+#else
+				constexpr bool focus = true; // Headless dedicated server.
+#endif
 				if (!Update(focus, 0))
 					break;
 			}
@@ -294,6 +340,7 @@ namespace
 		}
 
 	private:
+#if defined(WIN32)
 		static HWND GameWindow()
 		{
 			auto* renderer = windowSystem ? windowSystem->GetIRenderer() : nullptr;
@@ -402,6 +449,7 @@ namespace
 		HMONITOR m_restoreMonitor = nullptr;
 		bool m_checkWindow = false;
 		cry::desktop::DisplayMode m_display{};
+#endif
 		HMODULE m_action = nullptr;
 		cry::startup::Session<IGameFramework, IGame> m_session;
 	};

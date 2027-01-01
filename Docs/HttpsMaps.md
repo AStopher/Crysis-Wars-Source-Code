@@ -23,6 +23,8 @@ Use one standard ZIP, stored or deflated, up to 1 GiB compressed, 2 GiB total de
 
 TLS protects the transfer to the selected host. It cannot establish that a map's contents are safe. This check does not execute, inspect or sanitize embedded game logic. Use trusted maps and test new versions in a separate installation. Extraction can modify an installed level, so keep a known working copy for rollback.
 
+The Linux x64 port uses libcurl 7.85 or later with a TLS backend and CA trust store. Compile with the target libcurl development headers and link the game module with `-lcurl`. The Linux downloader verifies the certificate and hostname, permits only HTTPS redirects, and requests an exclusive temporary file in the levels directory.
+
 ## Verify a build
 
 From the repository root in PowerShell 7, after an x64 Profile build, run

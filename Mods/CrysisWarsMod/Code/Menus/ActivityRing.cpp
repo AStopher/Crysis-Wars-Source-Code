@@ -1,5 +1,6 @@
 // This translation unit does not include the engine PCH. Only the client
 // loading screen needs a compositor, and it may be unavailable.
+#if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <Windows.h>
@@ -178,3 +179,16 @@ namespace cry::loading
 		m_layer.reset();
 	}
 }
+#else
+#include "LoadingAnimation.h"
+
+namespace cry::loading
+{
+	// The Flash movie supplies its own animation when DirectComposition is unavailable.
+	struct ActivityRing::Layer {};
+	ActivityRing::ActivityRing() = default;
+	ActivityRing::~ActivityRing() = default;
+	bool ActivityRing::Start(void*, Placement, unsigned) { return false; }
+	void ActivityRing::Stop() {}
+}
+#endif

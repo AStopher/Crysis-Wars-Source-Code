@@ -21,9 +21,11 @@ History:
 #include "IGameFramework.h"
 #include "ILevelSystem.h"
 #include "IPlayerProfiles.h"
-#include <cwchar>
 #include "ServerSlots.h"
+#if defined(_WIN32)
+#include <cwchar>
 #include <Windows.h>
+#endif
 
 enum ECreateGameOptions
 {
@@ -703,6 +705,7 @@ void CMultiPlayerMenu::SCreateGame::StartDedicated(const char* params)
 {
   if(gEnv->pGame->GetIGameFramework()->SaveServerConfig("%USER%/config/server.cfg"))
 	{
+#if defined(_WIN32)
 		// Use the same host when starting a dedicated game from the SDK launcher.
 		wchar_t path[MAX_PATH]{};
 		const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -729,6 +732,10 @@ void CMultiPlayerMenu::SCreateGame::StartDedicated(const char* params)
 			gEnv->pSystem->Quit();
 			return;
 		}
+#else
+		m_hub->ShowError("Server configuration saved. Start the dedicated server from the command line.");
+		return;
+#endif
 	}
 	m_hub->ShowError("Dedicated server launch failed.");
 }

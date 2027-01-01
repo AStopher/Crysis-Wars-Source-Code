@@ -224,7 +224,7 @@ CHUD::CHUD()
 
 	XmlNodeRef statusMessages = GetISystem()->LoadXmlFile("Libs/UI/StatusMessages.xml");
 
-	if (statusMessages != NULL)
+	if (statusMessages)
 	{
 		for(int j = 0; j < statusMessages->getNumAttributes(); ++j)
 		{

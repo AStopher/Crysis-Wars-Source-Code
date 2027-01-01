@@ -11,6 +11,7 @@
 
 *************************************************************************/
 #include "StdAfx.h"
+#include <cstdio>
 #include "ScriptBind_GameRules.h"
 #include "ServerMapSupport.h"
 #include "GameRules.h"
@@ -3211,7 +3212,7 @@ void CGameRules::ChatLog(EChatMessageType type, EntityId sourceId, EntityId targ
 				return;
 			targetName = tempBuffer;
 			const char* team = GetTeamName(teamId);
-			_snprintf_s(tempBuffer, sizeof(tempBuffer), _TRUNCATE, "Team %s", team ? team : "");
+			std::snprintf(tempBuffer, sizeof(tempBuffer), "Team %s", team ? team : "");
 		}
 		else
 		{

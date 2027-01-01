@@ -48,10 +48,14 @@ History:
 #include "GameNetworkProfile.h"
 #include "SPAnalyst.h"
 
+#if defined(_WIN32)
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #undef PlaySound
+#else
+#include <iconv.h>
+#endif
 
 //both are defined again in FlashMenuObjectOptions
 static const char* scuiControlCodePrefix = "@cc_"; // "@cc_"; // AlexL 03/04/2007: enable this when keys/controls are fully localized
@@ -1066,6 +1070,7 @@ void CFlashMenuObject::OnLoadingStart(ILevelInfo *pLevel)
 	else if (*description)
 	{
 		// Literal XML is UTF-8 and need not have a translation entry.
+#if defined(_WIN32)
 		const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, description, -1, nullptr, 0);
 		if (count > 1)
 		{
@@ -1075,6 +1080,25 @@ void CFlashMenuObject::OnLoadingStart(ILevelInfo *pLevel)
 			else
 				cleanedDescription.clear();
 		}
+#else
+		// A UTF-8 sequence produces at most one Linux wchar_t per input byte.
+		size_t inputBytes = std::strlen(description);
+		std::wstring decoded(inputBytes, L'\0');
+		iconv_t decoder = iconv_open("WCHAR_T", "UTF-8");
+		if (decoder != (iconv_t)-1)
+		{
+			char* input = const_cast<char*>(description);
+			char* output = reinterpret_cast<char*>(decoded.data());
+			size_t outputBytes = decoded.size() * sizeof(wchar_t);
+			const bool valid = iconv(decoder, &input, &inputBytes, &output, &outputBytes) != size_t(-1);
+			iconv_close(decoder);
+			if (valid)
+			{
+				decoded.resize(decoded.size() - outputBytes / sizeof(wchar_t));
+				cleanedDescription.swap(decoded);
+			}
+		}
+#endif
 	}
 	if (!cleanedDescription.empty() && cry::loading::RemoveMapCapacity(cleanedDescription))
 		arg[1] = SFlashVarValue(cleanedDescription.c_str());

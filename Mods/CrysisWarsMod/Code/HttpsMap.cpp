@@ -1,9 +1,17 @@
 #include "HttpsMap.h"
 
+#ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <winhttp.h>
+#else
+#include <curl/curl.h>
+#include <cerrno>
+#include <fcntl.h>
+#include <cstdlib>
+#include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -16,9 +24,6 @@ namespace cry::downloads
 {
     namespace
     {
-        using Http = std::unique_ptr<void, decltype(&WinHttpCloseHandle)>;
-        using File = std::unique_ptr<void, decltype(&CloseHandle)>;
-
         bool StartsWith(std::string_view url, std::string_view prefix) noexcept
         {
             if (url.size() < prefix.size()) return false;
@@ -31,6 +36,19 @@ namespace cry::downloads
             return true;
         }
 
+        bool ValidUrlText(std::string_view url) noexcept
+        {
+            if (url.empty() || url.size() > 8192 || url.find_first_of("\\#<>\"") != url.npos)
+                return false;
+            for (unsigned char ch : url)
+                if (ch < 33 || ch > 126) return false; // Use percent-encoded UTF-8.
+            return true;
+        }
+
+#ifdef _WIN32
+        using Http = std::unique_ptr<void, decltype(&WinHttpCloseHandle)>;
+        using File = std::unique_ptr<void, decltype(&CloseHandle)>;
+
         struct ParsedUrl
         {
             std::wstring host, resource;
@@ -39,10 +57,7 @@ namespace cry::downloads
 
         bool Parse(std::string_view url, ParsedUrl& parsed)
         {
-            if (url.empty() || url.size() > 8192 || url.find_first_of("\\#<>\"") != url.npos)
-                return false;
-            for (unsigned char ch : url)
-                if (ch < 33 || ch > 126) return false; // Use percent-encoded UTF-8.
+            if (!ValidUrlText(url)) return false;
             std::wstring wide(url.begin(), url.end());
             URL_COMPONENTS parts{};
             parts.dwStructSize = sizeof(parts);
@@ -90,6 +105,127 @@ namespace cry::downloads
             return !!WinHttpSetOption(handle, option, &value, sizeof(value));
         }
 
+        bool ValidUrl(std::string_view url)
+        {
+            ParsedUrl parsed;
+            return Parse(url, parsed);
+        }
+#else
+        bool CurlReady()
+        {
+            struct Runtime
+            {
+                CURLcode status = curl_global_init(CURL_GLOBAL_DEFAULT);
+                ~Runtime() { if (status == CURLE_OK) curl_global_cleanup(); }
+            };
+            static const Runtime runtime;
+            return runtime.status == CURLE_OK;
+        }
+
+        bool ValidUrl(std::string_view url)
+        {
+            if (!ValidUrlText(url) || !CurlReady()) return false;
+            const auto authority = url.find("://");
+            if (authority == url.npos) return false;
+            const auto slash = url.find_first_of("/?", authority + 3);
+            if (slash == url.npos || slash == authority + 3 || url[slash] != '/') return false;
+
+            std::unique_ptr<CURLU, decltype(&curl_url_cleanup)> parsed(curl_url(), curl_url_cleanup);
+            const std::string text(url);
+            return parsed && curl_url_set(parsed.get(), CURLUPART_URL, text.c_str(), CURLU_DISALLOW_USER) == CURLUE_OK;
+        }
+
+        Result HttpStatus(long status)
+        {
+            switch (status)
+            {
+            case 200: return Result::complete;
+            case 401: return Result::unauthorized;
+            case 403: return Result::forbidden;
+            case 404: return Result::missing;
+            default: return status >= 500 ? Result::server : Result::rejected;
+            }
+        }
+
+        Result FileError()
+        {
+            return errno == ENOSPC || errno == EDQUOT ? Result::diskFull : Result::write;
+        }
+
+        struct Download
+        {
+            CURL* curl;
+            std::stop_token stop;
+            int fd;
+            curl_off_t expected;
+            std::atomic<float>& progress;
+            curl_off_t received = 0;
+            Result error = Result::running;
+
+            static int CheckStop(void* context, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+            {
+                return static_cast<Download*>(context)->stop.stop_requested() ? 1 : 0;
+            }
+
+            static size_t Write(char* data, size_t size, size_t count, void* context)
+            {
+                auto& download = *static_cast<Download*>(context);
+                const size_t bytes = size * count;
+                download.error = download.Append(data, bytes);
+                return download.error == Result::running ? bytes : 0;
+            }
+
+            Result Append(const char* data, size_t bytes)
+            {
+                if (stop.stop_requested()) return Result::cancelled;
+                long status{};
+                curl_off_t length = -1;
+                if (curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status) != CURLE_OK ||
+                    curl_easy_getinfo(curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &length) != CURLE_OK)
+                    return Result::response;
+                if (status != 200) return Result::running; // Discard redirect and error bodies.
+                if (length > static_cast<curl_off_t>(MaxArchiveBytes) || bytes > MaxArchiveBytes - received)
+                    return Result::tooLarge;
+                if (expected > 0 && length >= 0 && length != expected) return Result::incomplete;
+                const auto total = length >= 0 ? length : expected;
+                if (total > 0 && received + static_cast<curl_off_t>(bytes) > total) return Result::incomplete;
+                size_t offset = 0;
+                while (offset < bytes)
+                {
+                    const auto n = write(fd, data + offset, bytes - offset);
+                    if (n < 0 && errno == EINTR) continue;
+                    if (n < 0) return FileError();
+                    if (n == 0) return Result::write;
+                    offset += static_cast<size_t>(n);
+                }
+                received += static_cast<curl_off_t>(bytes);
+                if (total > 0) progress = static_cast<float>(static_cast<double>(received) / total);
+                return Result::running;
+            }
+        };
+
+        Result CurlError(CURLcode code)
+        {
+            switch (code)
+            {
+            case CURLE_OK: return Result::complete;
+            case CURLE_COULDNT_RESOLVE_HOST:
+            case CURLE_COULDNT_RESOLVE_PROXY: return Result::lookup;
+            case CURLE_ABORTED_BY_CALLBACK: return Result::cancelled;
+            case CURLE_FILESIZE_EXCEEDED: return Result::tooLarge;
+            case CURLE_PARTIAL_FILE: return Result::incomplete;
+            case CURLE_URL_MALFORMAT: return Result::invalidUrl;
+            case CURLE_UNSUPPORTED_PROTOCOL:
+            case CURLE_TOO_MANY_REDIRECTS: return Result::rejected;
+            case CURLE_PEER_FAILED_VERIFICATION:
+            case CURLE_SSL_CONNECT_ERROR:
+            case CURLE_SSL_CACERT_BADFILE: return Result::encryption;
+            case CURLE_OUT_OF_MEMORY: return Result::memory;
+            default: return Result::connection;
+            }
+        }
+#endif
+
         bool Retryable(Result result)
         {
             return result == Result::lookup || result == Result::connection ||
@@ -106,8 +242,7 @@ namespace cry::downloads
 
     std::string DisplayOrigin(std::string_view url)
     {
-        ParsedUrl parts;
-        if (Protocol(url) == Scheme::invalid || !Parse(url, parts)) return {};
+        if (Protocol(url) == Scheme::invalid || !ValidUrl(url)) return {};
         // Paths and query strings can contain authorization material.
         return std::string(url.substr(0, url.find('/', url.find("://") + 3)));
     }
@@ -153,7 +288,11 @@ namespace cry::downloads
     {
         if (!path.empty())
         {
+#ifdef _WIN32
             DeleteFileA(path.c_str());
+#else
+            unlink(path.c_str());
+#endif
             path.clear();
         }
     }
@@ -161,13 +300,18 @@ namespace cry::downloads
     Result HttpsMap::Fetch(std::stop_token stop, const std::string& url, const std::string& folder,
                            const std::string& level, int expectedSize)
     {
+#ifdef _WIN32
         ParsedUrl parsed;
         if (Protocol(url) != Scheme::https || !Parse(url, parsed)) return Result::invalidUrl;
+#else
+        if (Protocol(url) != Scheme::https || !ValidUrl(url)) return Result::invalidUrl;
+#endif
         if (level.empty()) return Result::invalidArchive;
         if (folder.empty() || folder.find('\0') != folder.npos) return Result::write;
         if (expectedSize > 0 && static_cast<std::uint64_t>(expectedSize) > MaxArchiveBytes)
             return Result::tooLarge;
 
+#ifdef _WIN32
         Http session(WinHttpOpen(L"CrysisWars-Map/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                  WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0), WinHttpCloseHandle);
         if (!session || !WinHttpSetTimeouts(session.get(), 5000, 10000, 10000, 15000) ||
@@ -263,6 +407,52 @@ namespace cry::downloads
         if (!received || (total && received != total)) return Result::incomplete;
         if (!FlushFileBuffers(output.get())) return FileError();
         output.reset();
+#else
+        using Easy = std::unique_ptr<CURL, decltype(&curl_easy_cleanup)>;
+        Easy easy(curl_easy_init(), curl_easy_cleanup);
+        if (!easy) return Result::memory;
+        if (stop.stop_requested()) return Result::cancelled;
+        std::string candidate = folder + "/map-XXXXXX.zip";
+        const int fd = mkostemps(candidate.data(), 4, O_CLOEXEC);
+        if (fd == -1) return FileError();
+        path.swap(candidate);
+        struct Output
+        {
+            int fd;
+            ~Output() { if (fd >= 0) close(fd); }
+        } output{fd};
+        Download download{easy.get(), stop, fd, expectedSize, progress};
+        const auto option = [&](CURLoption key, auto value) {
+            return curl_easy_setopt(easy.get(), key, value) == CURLE_OK;
+        };
+        if (!option(CURLOPT_URL, url.c_str()) ||
+            !option(CURLOPT_PROTOCOLS_STR, "https") || !option(CURLOPT_REDIR_PROTOCOLS_STR, "https") ||
+            !option(CURLOPT_FOLLOWLOCATION, 1L) || !option(CURLOPT_MAXREDIRS, 5L) ||
+            !option(CURLOPT_DISALLOW_USERNAME_IN_URL, 1L) ||
+            !option(CURLOPT_NETRC, static_cast<long>(CURL_NETRC_IGNORED)) ||
+            !option(CURLOPT_HTTPAUTH, static_cast<long>(CURLAUTH_NONE)) ||
+            !option(CURLOPT_SSL_VERIFYPEER, 1L) || !option(CURLOPT_SSL_VERIFYHOST, 2L) ||
+            !option(CURLOPT_NOSIGNAL, 1L) || !option(CURLOPT_CONNECTTIMEOUT, 10L) ||
+            !option(CURLOPT_TIMEOUT, 1800L) || !option(CURLOPT_LOW_SPEED_LIMIT, 1L) ||
+            !option(CURLOPT_LOW_SPEED_TIME, 15L) ||
+            !option(CURLOPT_MAXFILESIZE_LARGE, static_cast<curl_off_t>(MaxArchiveBytes)) ||
+            !option(CURLOPT_USERAGENT, "CrysisWars-Map/1.0") ||
+            !option(CURLOPT_NOPROGRESS, 0L) || !option(CURLOPT_XFERINFOFUNCTION, &Download::CheckStop) ||
+            !option(CURLOPT_XFERINFODATA, &download) || !option(CURLOPT_WRITEFUNCTION, &Download::Write) ||
+            !option(CURLOPT_WRITEDATA, &download))
+            return Result::connection;
+
+        const auto transfer = curl_easy_perform(easy.get());
+        if (download.error != Result::running) return download.error;
+        if (transfer != CURLE_OK) return CurlError(transfer);
+        long status{};
+        if (curl_easy_getinfo(easy.get(), CURLINFO_RESPONSE_CODE, &status) != CURLE_OK) return Result::response;
+        if (status != 200) return HttpStatus(status);
+        if (!download.received || (expectedSize > 0 && download.received != expectedSize)) return Result::incomplete;
+        if (fsync(fd) != 0) return FileError();
+        output.fd = -1;
+        if (close(fd) != 0) return FileError();
+#endif
         if (stop.stop_requested()) return Result::cancelled;
         std::ifstream archive(path, std::ios::binary);
         if (!archive) return Result::write;
