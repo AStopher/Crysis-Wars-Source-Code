@@ -602,8 +602,22 @@ void CProjectile::Launch(const Vec3 &pos, const Vec3 &dir, const Vec3 &velocity,
 	if (gEnv->bServer && m_pAmmoParams->pExplosion)
 	{
 		m_launchOwner = m_ownerId;
-		if (CGameRules* rules = g_pGame->GetGameRules())
-			m_launchOrigin = rules->AttackOrigin(m_ownerId);
+		CGameRules* rules = g_pGame->GetGameRules();
+		m_launchOrigin = rules ? rules->AttackOrigin(m_ownerId) : cry::bases::Origin{};
+
+		// Capture the exception while the server still has the firing weapon.
+		// The player may drop the launcher or leave the tank before impact.
+		if (m_pAmmoParams->serverSpawn && m_pAmmoParams->pExplosion->type == "tac")
+		{
+			if (CWeapon* weapon = GetWeapon())
+			{
+				IEntity* launcher = weapon->GetEntity();
+				IEntity* mount = launcher->GetParent();
+				m_launchOrigin.nuclearStrike = cry::bases::IsNuclearStrike(
+					launcher->GetClass()->GetName(), GetEntity()->GetClass()->GetName(),
+					mount ? mount->GetClass()->GetName() : "");
+			}
+		}
 	}
 
 	m_initial_pos = pos;

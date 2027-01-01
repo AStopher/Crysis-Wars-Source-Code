@@ -50,6 +50,8 @@
     <ClCompile Include="BaseProtectionTests.cpp" />
     <None Include="Test-BaseProtectionMaps.ps1" />
     <None Include="BaseProtectionTests.lua" />
+    <ClInclude Include="BaseProtectionTAC.h" />
+    <None Include="BaseProtectionTAC.lua" />
     <None Include="BaseProtectionTeams.lua" />
     <ClCompile Include="NodeAllocatorTests.cpp" />
     <ClCompile Include="MapDownloadTests.cpp" />

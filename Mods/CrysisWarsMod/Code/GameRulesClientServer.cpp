@@ -305,7 +305,7 @@ void CGameRules::ServerExplosion(const ExplosionInfo &explosionInfo)
 	cry::bases::Origin origin;
 	if (CProjectile* shot = g_pGame->GetWeaponSystem()->GetProjectile(explosionInfo.weaponId))
 		origin = shot->LaunchOrigin(explosionInfo.shooterId);
-	if (!origin.team)
+	if (!origin.team && !origin.nuclearStrike)
 		origin = AttackOrigin(explosionInfo.shooterId);
 	m_queuedExplosions.push({explosionInfo, origin});
 }

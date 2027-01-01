@@ -13,7 +13,17 @@ namespace cry::bases
 		int team = 0;
 		Vec3 position = Vec3(ZERO);
 		Platform platform = Platform::Infantry;
+		bool nuclearStrike = false;
 	};
+
+	// Match the two Power Struggle launchers and their own nuclear rounds.
+	// The Fleet weapon also uses "tac" damage. A damage label alone is insufficient.
+	constexpr bool IsNuclearStrike(std::string_view weapon, std::string_view ammo, std::string_view mount)
+	{
+		return (weapon == "TACGun" && ammo == "tacgunprojectile") ||
+			(weapon == "TACCannon" && ammo == "tacprojectile" &&
+				(mount == "US_tank" || mount == "Asian_tank"));
+	}
 
 	inline bool Enabled(bool server, bool multiplayer, int setting, std::string_view rules)
 	{
@@ -91,7 +101,7 @@ namespace cry::bases
 
 		bool Blocks(const Origin& from, const Vec3& point, int targetTeam = 0, float splash = 0.f) const
 		{
-			if (from.team <= 0 || targetTeam == from.team)
+			if (from.nuclearStrike || from.team <= 0 || targetTeam == from.team)
 				return false;
 
 			for (const auto& home : homes)

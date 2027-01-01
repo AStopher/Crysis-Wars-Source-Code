@@ -104,6 +104,9 @@ local function shoot(attacker, target, expected, description)
 end
 shoot(player, other, 1, "same-team hit reaches script")
 shoot(player, hq, 0, "distant enemy HQ hit denied")
+-- A scripted damage label alone does not prove a nuclear launch.
+game:ServerExplosion(player.id, NULL_ENTITY, 6000, hq:GetWorldPos(), up, 2, 0, 0, 0,
+    "", 1, game:GetHitTypeId("tac"))
 shoot(player, spawn, 0, "distant spawn hit denied")
 local gun
 for _, id in pairs(rules.turrets) do

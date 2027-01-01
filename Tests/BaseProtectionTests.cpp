@@ -30,6 +30,19 @@ namespace
 
 void TestBaseProtection()
 {
+	static_assert(IsNuclearStrike("TACGun", "tacgunprojectile", ""));
+	static_assert(IsNuclearStrike("TACCannon", "tacprojectile", "US_tank"));
+	static_assert(IsNuclearStrike("TACCannon", "tacprojectile", "Asian_tank"));
+	static_assert(!IsNuclearStrike("TACGun_Fleet", "tacgunprojectileEx", ""));
+	static_assert(!IsNuclearStrike("TACGun", "tacprojectile", ""));
+	static_assert(!IsNuclearStrike("TACCannon", "tacgunprojectile", "US_tank"));
+	static_assert(!IsNuclearStrike("TACCannon", "tacprojectile", ""));
+	static_assert(!IsNuclearStrike("TACCannon", "tacprojectile", "US_ltv"));
+	static_assert(!IsNuclearStrike("VehicleSingularity", "tacprojectile", "US_tank"));
+	static_assert(!IsNuclearStrike("USCoaxialGun", "tacprojectile", "US_tank"));
+	static_assert(!IsNuclearStrike("LAW", "tacgunprojectile", ""));
+	static_assert(!IsNuclearStrike("TACGun", "tacbullet", ""));
+
 	REQUIRE(Enabled(true, true, 1, "PowerStruggle"));
 	REQUIRE(!Enabled(true, true, 0, "PowerStruggle"));
 	REQUIRE(!Enabled(true, true, 1, "TeamInstantAction"));
@@ -136,6 +149,14 @@ void TestStockBaseLayouts()
 			const Origin attacker{3 - team, headquarters[3 - team]};
 			REQUIRE(map.Blocks(attacker, headquarters[team], team));
 			REQUIRE(map.Blocks(attacker, spawns[team], team));
+			for (const auto platform : {Platform::Infantry, Platform::Vehicle})
+			{
+				const Origin nuclear{attacker.team, attacker.position, platform, true};
+				REQUIRE(!map.Blocks(nuclear, headquarters[team]));
+				REQUIRE(!map.Blocks(nuclear, headquarters[team], team));
+				REQUIRE(!map.Blocks(nuclear, headquarters[team], 0, 100.f));
+				REQUIRE(map.Blocks({attacker.team, attacker.position, platform}, headquarters[team]));
+			}
 			for (const auto& target : targets)
 				REQUIRE(map.Blocks(attacker, target.pos, target.team) == (target.team == team));
 		}
